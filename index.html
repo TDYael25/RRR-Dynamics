@@ -1,0 +1,3211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RRR Dynamics Studio — 3-DOF Manipulator</title>
+  <script>
+    if (!getComputedStyle(document.documentElement).getPropertyValue('--background').trim()) {
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--background', '#0a0f14');
+      rootStyle.setProperty('--foreground', '#f1f5f9');
+      rootStyle.setProperty('--card', '#111921');
+      rootStyle.setProperty('--sidebar', '#0d141b');
+      rootStyle.setProperty('--border', '#1e2d3b');
+      rootStyle.setProperty('--muted-foreground', '#94a3b8');
+      rootStyle.setProperty('--primary', '#1CBDD4');
+      rootStyle.setProperty('--primary-foreground', '#ffffff');
+      rootStyle.setProperty('--secondary', '#182430');
+      rootStyle.setProperty('--secondary-foreground', '#e2e8f0');
+    }
+  </script>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      scrollbar-width: thin;
+      scrollbar-color: #1CBDD4 rgba(28, 189, 212, 0.08);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(28, 189, 212, 0.08); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb {
+      background: #1CBDD4;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38cde2;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      cursor: pointer;
+      accent-color: #1CBDD4;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .custom-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: #1CBDD4 rgba(28, 189, 212, 0.08);
+    }
+    .custom-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(28, 189, 212, 0.08); border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #1CBDD4;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #38cde2;
+    }
+    canvas { display: block; }
+    .pill-active {
+      background-color: #1CBDD4 !important;
+      color: #ffffff !important;
+      border-color: #159bb0 !important;
+      font-weight: 600 !important;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+    }
+    .nav-pill-active {
+      background-color: #1CBDD4 !important;
+      color: #ffffff !important;
+      font-weight: 600 !important;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 1px 4px rgba(28, 189, 212, 0.40);
+    }
+    .loop-closed {
+      background-color: #1CBDD4 !important;
+      color: #ffffff !important;
+      border-color: #159bb0 !important;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+    }
+    .loop-open {
+      background-color: #d97706 !important;
+      color: #ffffff !important;
+      border-color: #b45309 !important;
+    }
+    .impact-enabled {
+      background-color: #e11d48 !important;
+      color: #ffffff !important;
+      border-color: #be123c !important;
+    }
+    .sec-block {
+      border-left: 3px solid #1CBDD4;
+      padding-left: 12px;
+    }
+    .sec-block-rose {
+      border-left: 3px solid #e11d48;
+      padding-left: 12px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased select-none text-sm">
+  <div class="flex flex-col md:flex-row h-screen w-screen overflow-hidden">
+
+    <!-- ==================== LEFT CONTROL CONSOLE ==================== -->
+    <aside class="w-full md:w-[370px] lg:w-[420px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--border)] bg-[var(--sidebar)] flex flex-col min-h-0 max-h-[46vh] md:max-h-none">
+
+      <div class="p-3.5 border-b border-[var(--border)] bg-[var(--card)] space-y-2.5 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h1 class="text-base font-bold tracking-tight">RRR Dynamics Studio</h1>
+            <p class="text-xs text-[var(--muted-foreground)]">3-DOF Spatial Manipulator & Telemetry</p>
+          </div>
+          <div class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] font-mono tabular-nums text-sm font-semibold">
+            <span id="hud-time">0.00 / 6.00 s</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-play" class="py-2 rounded-lg text-sm font-semibold bg-[#1CBDD4] text-white border border-[#159bb0] hover:opacity-90 transition cursor-pointer">
+            ▶ Run Simulation
+          </button>
+          <button id="btn-reset" class="py-2 rounded-lg text-sm font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+            ↺ Reset State
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-loop-header" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border transition cursor-pointer truncate loop-closed" title="Toggle Closed-Loop vs Open-Loop">
+            ● Closed: Computed τ
+          </button>
+          <button id="btn-impact-header" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] transition cursor-pointer truncate" title="Enable or Disable Timed Impact Pulse">
+            ⚡ Impact: Disabled
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <button data-tab="robot" class="tab-btn nav-pill-active py-1.5 rounded-lg text-sm font-medium text-[var(--muted-foreground)] cursor-pointer transition">Arm</button>
+          <button data-tab="path" class="tab-btn py-1.5 rounded-lg text-sm font-medium text-[var(--muted-foreground)] cursor-pointer transition">Path</button>
+          <button data-tab="control" class="tab-btn py-1.5 rounded-lg text-sm font-medium text-[var(--muted-foreground)] cursor-pointer transition">Control</button>
+          <button data-tab="calcs" class="tab-btn py-1.5 rounded-lg text-sm font-medium text-[var(--muted-foreground)] cursor-pointer transition">Math</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5 text-sm">
+
+        <!-- PANEL 1: ARM & PHYSICS -->
+        <div id="tab-robot" class="tab-panel space-y-5">
+
+          <div class="sec-block space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">Link Geometry (m)</span>
+              <span class="text-[var(--muted-foreground)] font-mono">Max Reach: <strong id="lbl-reach" class="text-[var(--foreground)]">1.60 m</strong></span>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[var(--muted-foreground)]">L₁ Base Column</label>
+                <input id="num-l1" type="number" min="0.20" max="1.50" step="0.05" value="0.60" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-l1" type="range" min="0.20" max="1.50" step="0.05" value="0.60" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[var(--muted-foreground)]">L₂ Upper Arm</label>
+                <input id="num-l2" type="number" min="0.25" max="1.50" step="0.05" value="0.85" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-l2" type="range" min="0.25" max="1.50" step="0.05" value="0.85" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[var(--muted-foreground)]">L₃ Forearm</label>
+                <input id="num-l3" type="number" min="0.25" max="1.50" step="0.05" value="0.75" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-l3" type="range" min="0.25" max="1.50" step="0.05" value="0.75" class="accent-[#1CBDD4]" />
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">Dynamic Properties</span>
+              <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer" title="Compute slender-rod CoM inertias from m and L">
+                <input id="chk-auto-inertia" type="checkbox" checked class="accent-[#1CBDD4]" />
+                <span>Auto Inertia</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 items-center font-mono text-sm">
+              <span class="font-sans text-[var(--muted-foreground)]">Var</span>
+              <span class="text-center text-[var(--muted-foreground)]">L1</span>
+              <span class="text-center text-[var(--muted-foreground)]">L2</span>
+              <span class="text-center text-[var(--muted-foreground)]">L3</span>
+
+              <span class="font-sans text-[var(--muted-foreground)]">m (kg)</span>
+              <input id="num-m1" type="number" min="0.1" max="50" step="0.1" value="3.5" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-m2" type="number" min="0.1" max="50" step="0.1" value="3.0" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-m3" type="number" min="0.1" max="50" step="0.1" value="2.2" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+              <span class="font-sans text-[var(--muted-foreground)]">I (kgm²)</span>
+              <input id="num-i1" type="number" min="0.001" max="20" step="0.005" value="0.080" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-i2" type="number" min="0.001" max="20" step="0.005" value="0.181" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-i3" type="number" min="0.001" max="20" step="0.005" value="0.103" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+              <span class="font-sans text-[var(--muted-foreground)]">b (Nms)</span>
+              <input id="num-b1" type="number" min="0" max="20" step="0.05" value="0.35" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-b2" type="number" min="0" max="20" step="0.05" value="0.30" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              <input id="num-b3" type="number" min="0" max="20" step="0.05" value="0.20" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+            </div>
+
+            <div class="pt-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[var(--muted-foreground)]">Gravity g (−Z, m/s²)</label>
+                <input id="num-grav" type="number" min="0" max="25" step="0.1" value="9.81" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-grav" type="range" min="0" max="20" step="0.01" value="9.81" class="accent-[#1CBDD4]" />
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">Initial Posture q(0)</span>
+              <button id="btn-align-start" class="px-2.5 py-1 rounded-md bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer text-xs font-semibold">
+                Snap to Path Start
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">q₁(0) Waist (°)</span>
+                <input id="num-q10" type="number" min="-180" max="180" step="1" value="0" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-q10" type="range" min="-180" max="180" step="1" value="0" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">q₂(0) Shoulder (°)</span>
+                <input id="num-q20" type="number" min="-90" max="150" step="1" value="45" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-q20" type="range" min="-90" max="150" step="1" value="45" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">q₃(0) Elbow (°)</span>
+                <input id="num-q30" type="number" min="-165" max="0" step="1" value="-65" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right font-mono text-sm" />
+              </div>
+              <input id="sl-q30" type="range" min="-165" max="0" step="1" value="-65" class="accent-[#1CBDD4]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 2: TRAJECTORY -->
+        <div id="tab-path" class="tab-panel hidden space-y-5">
+
+          <div class="sec-block space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">Trajectory Geometry</span>
+              <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer">
+                <input id="chk-guide" type="checkbox" checked class="accent-[#1CBDD4]" />
+                <span>3D Guide</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-mode-flat" class="pill-active py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">Flat (2D Plane)</button>
+              <button id="btn-mode-3d" class="py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] cursor-pointer">3D Spatial</button>
+            </div>
+
+            <div id="panel-flat-shapes" class="space-y-2.5">
+              <span class="text-[var(--muted-foreground)] block">2D Curve Preset</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-fshape="circle" class="fshape-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Circle</button>
+                <button data-fshape="square" class="fshape-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Square</button>
+                <button data-fshape="fig8" class="fshape-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Figure-8</button>
+                <button data-fshape="triangle" class="fshape-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Triangle</button>
+                <button data-fshape="line" class="fshape-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer col-span-2">Straight Line</button>
+              </div>
+
+              <div class="space-y-1.5 pt-1">
+                <span class="text-[var(--muted-foreground)] block">Reference Plane</span>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button data-plane="xy" class="plane-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">XY</button>
+                  <button data-plane="xz" class="plane-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">XZ</button>
+                  <button data-plane="yz" class="plane-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">YZ</button>
+                  <button data-plane="tilt" class="plane-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Tilted</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="panel-3d-shapes" class="hidden space-y-2">
+              <span class="text-[var(--muted-foreground)] block">3D Spatial Curve</span>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-shape3d="helix" class="s3d-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">3D Helix</button>
+                <button data-shape3d="saddle" class="s3d-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">3D Saddle Wave</button>
+                <button data-shape3d="lissajous" class="s3d-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">3D Lissajous</button>
+                <button data-shape3d="diag" class="s3d-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">3D Arch P2P</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">Placement & Scale</span>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">X₀ (m)</label>
+                <input id="num-cx" type="number" min="-1.4" max="1.4" step="0.05" value="0.75" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Y₀ (m)</label>
+                <input id="num-cy" type="number" min="-1.4" max="1.4" step="0.05" value="0.00" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Z₀ (m)</label>
+                <input id="num-cz" type="number" min="0.05" max="1.8" step="0.05" value="0.75" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Span / Diameter (m)</span>
+                <input id="num-span" type="number" min="0.15" max="1.40" step="0.05" value="0.60" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-span" type="range" min="0.15" max="1.40" step="0.05" value="0.60" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div id="wrap-3d-zspan" class="hidden space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">3D Z-Height ΔZ (m)</span>
+                <input id="num-zspan" type="number" min="0.10" max="1.20" step="0.05" value="0.45" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-zspan" type="range" min="0.10" max="1.20" step="0.05" value="0.45" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div id="wrap-flat-angles" class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Tilt X (°)</label>
+                <input id="num-rx" type="number" min="-180" max="180" step="5" value="0" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Tilt Y (°)</label>
+                <input id="num-ry" type="number" min="-180" max="180" step="5" value="0" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">Discretization & Timing</span>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Sample Points (N)</span>
+                <input id="num-npts" type="number" min="5" max="500" step="1" value="40" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-npts" type="range" min="5" max="500" step="1" value="40" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Duration T (s)</span>
+                <input id="num-dur" type="number" min="1.0" max="30.0" step="0.5" value="6.0" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-dur" type="range" min="1.0" max="25.0" step="0.5" value="6.0" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Max Speed v<sub>max</sub> (m/s)</span>
+                <input id="num-vmax" type="number" min="0.10" max="5.00" step="0.05" value="1.50" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-vmax" type="range" min="0.10" max="5.00" step="0.05" value="1.50" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div id="path-summary" class="pt-1 font-mono text-[var(--muted-foreground)] flex justify-between text-xs sm:text-sm">
+              <span>Arc: 0.00 m</span>
+              <span>Peak v: 0.00 m/s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 3: CONTROL & TIMED IMPACT PULSE -->
+        <div id="tab-control" class="tab-panel hidden space-y-5">
+
+          <div class="sec-block space-y-2">
+            <span class="font-bold block">Feedback Loop Mode</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-loop-closed" class="py-1.5 rounded-lg border font-semibold cursor-pointer loop-closed">● Closed Loop</button>
+              <button id="btn-loop-open" class="py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium cursor-pointer">○ Open Loop</button>
+            </div>
+            <p id="loop-hint" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-snug">
+              Closed-loop active: joint tracking errors e = q<sub>d</sub> − q drive the selected controller.
+            </p>
+          </div>
+
+          <div id="ctrl-methods-box" class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">Error Controller</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button data-ctrl="pid" class="ctrl-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">PID</button>
+              <button data-ctrl="ctc" class="ctrl-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Computed τ</button>
+              <button data-ctrl="pdplus" class="ctrl-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Control PD+</button>
+            </div>
+
+            <div id="ctrl-law-formula" class="p-2 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono text-xs sm:text-sm leading-relaxed">
+              τ = M(q)(q̈<sub>d</sub> + K<sub>d</sub>ė + K<sub>p</sub>e) + C(q,q̇)q̇ + G(q) + Bq̇
+            </div>
+
+            <div id="gains-pid" class="hidden space-y-2">
+              <span class="font-semibold text-[var(--muted-foreground)] block">PID Gains (Individual per Joint)</span>
+              <div class="grid grid-cols-4 gap-1.5 items-center font-mono">
+                <span class="font-sans text-[var(--muted-foreground)]">Gain</span>
+                <span class="text-center text-[var(--muted-foreground)]">J1</span>
+                <span class="text-center text-[var(--muted-foreground)]">J2</span>
+                <span class="text-center text-[var(--muted-foreground)]">J3</span>
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>p</sub></span>
+                <input id="pid-kp1" type="number" min="0" max="2000" step="5" value="180" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-kp2" type="number" min="0" max="2000" step="5" value="260" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-kp3" type="number" min="0" max="2000" step="5" value="160" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>i</sub></span>
+                <input id="pid-ki1" type="number" min="0" max="1000" step="5" value="45" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-ki2" type="number" min="0" max="1000" step="5" value="90" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-ki3" type="number" min="0" max="1000" step="5" value="55" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>d</sub></span>
+                <input id="pid-kd1" type="number" min="0" max="500" step="1" value="26" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-kd2" type="number" min="0" max="500" step="1" value="36" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-kd3" type="number" min="0" max="500" step="1" value="22" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+                <span class="font-sans text-[var(--muted-foreground)]">I<sub>max</sub></span>
+                <input id="pid-im1" type="number" min="0.1" max="20" step="0.5" value="3.0" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-im2" type="number" min="0.1" max="20" step="0.5" value="3.0" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pid-im3" type="number" min="0.1" max="20" step="0.5" value="3.0" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              </div>
+            </div>
+
+            <div id="gains-ctc" class="space-y-2">
+              <span class="font-semibold text-[var(--muted-foreground)] block">Computed Torque Gains (per Joint)</span>
+              <div class="grid grid-cols-4 gap-1.5 items-center font-mono">
+                <span class="font-sans text-[var(--muted-foreground)]">Gain</span>
+                <span class="text-center text-[var(--muted-foreground)]">J1</span>
+                <span class="text-center text-[var(--muted-foreground)]">J2</span>
+                <span class="text-center text-[var(--muted-foreground)]">J3</span>
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>p</sub></span>
+                <input id="ctc-kp1" type="number" min="0" max="2000" step="5" value="144" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="ctc-kp2" type="number" min="0" max="2000" step="5" value="144" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="ctc-kp3" type="number" min="0" max="2000" step="5" value="144" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>d</sub></span>
+                <input id="ctc-kd1" type="number" min="0" max="500" step="1" value="24" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="ctc-kd2" type="number" min="0" max="500" step="1" value="24" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="ctc-kd3" type="number" min="0" max="500" step="1" value="24" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              </div>
+            </div>
+
+            <div id="gains-pdplus" class="hidden space-y-2">
+              <span class="font-semibold text-[var(--muted-foreground)] block">Control PD+ Gains (per Joint)</span>
+              <div class="grid grid-cols-4 gap-1.5 items-center font-mono">
+                <span class="font-sans text-[var(--muted-foreground)]">Gain</span>
+                <span class="text-center text-[var(--muted-foreground)]">J1</span>
+                <span class="text-center text-[var(--muted-foreground)]">J2</span>
+                <span class="text-center text-[var(--muted-foreground)]">J3</span>
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>p</sub></span>
+                <input id="pdp-kp1" type="number" min="0" max="2000" step="5" value="160" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pdp-kp2" type="number" min="0" max="2000" step="5" value="220" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pdp-kp3" type="number" min="0" max="2000" step="5" value="130" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+
+                <span class="font-sans text-[var(--muted-foreground)]">K<sub>v</sub></span>
+                <input id="pdp-kv1" type="number" min="0" max="500" step="1" value="28" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pdp-kv2" type="number" min="0" max="500" step="1" value="36" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+                <input id="pdp-kv3" type="number" min="0" max="500" step="1" value="20" class="w-full px-1.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-right" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TIMED IMPACT PULSE DISTURBANCE -->
+          <div class="sec-block-rose space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold">Timed Impact Pulse</span>
+              <div class="grid grid-cols-2 gap-1">
+                <button id="btn-imp-enable" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer">Enabled</button>
+                <button id="btn-imp-disable" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer pill-active">Disabled</button>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-snug">
+              Half-sine collision shove F(t) = F<sub>peak</sub>·sin(π(t−t₀)/Δt) applied during [t₀, t₀+Δt].
+            </p>
+
+            <div class="space-y-1.5">
+              <span class="text-[var(--muted-foreground)] block">Struck Link</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-ilink="1" class="ilink-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Link 1</button>
+                <button data-ilink="2" class="ilink-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Link 2</button>
+                <button data-ilink="3" class="ilink-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] cursor-pointer">Link 3</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <span class="text-[var(--muted-foreground)] block">Impact Direction</span>
+              <div class="grid grid-cols-6 gap-1">
+                <button data-idir="+X" class="idir-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">+X</button>
+                <button data-idir="-X" class="idir-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">-X</button>
+                <button data-idir="+Y" class="idir-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">+Y</button>
+                <button data-idir="-Y" class="idir-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">-Y</button>
+                <button data-idir="+Z" class="idir-btn py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">+Z</button>
+                <button data-idir="-Z" class="idir-btn pill-active py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono cursor-pointer">-Z</button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Peak Force F<sub>peak</sub> (N)</span>
+                <input id="num-ifpeak" type="number" min="5" max="300" step="5" value="85" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-ifpeak" type="range" min="5" max="250" step="5" value="85" class="accent-[#e11d48]" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Impact Time t₀ (s)</label>
+                <input id="num-it0" type="number" min="0.1" max="25.0" step="0.1" value="2.2" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <div>
+                <label class="text-[var(--muted-foreground)] block mb-1">Pulse Width Δt (s)</label>
+                <input id="num-idt" type="number" min="0.05" max="3.00" step="0.05" value="0.40" class="w-full px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+            </div>
+
+            <div class="pt-1 flex justify-between font-mono text-xs sm:text-sm text-[var(--muted-foreground)]">
+              <span>Impulse ∫Fdt: <strong id="lbl-impulse" class="text-[var(--foreground)]">21.6 N·s</strong></span>
+              <span>Live |F|: <strong id="lbl-live-f" class="text-[#e11d48]">0.0 N</strong></span>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">Actuator Saturation</span>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Max Torque τ<sub>max</sub> (N·m)</span>
+                <input id="num-tmax" type="number" min="5" max="500" step="5" value="150" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-tmax" type="range" min="10" max="400" step="5" value="150" class="accent-[#1CBDD4]" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[var(--muted-foreground)]">Max Joint Speed q̇<sub>max</sub> (rad/s)</span>
+                <input id="num-qdmax" type="number" min="0.5" max="20.0" step="0.5" value="6.0" class="w-20 px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] font-mono text-right" />
+              </div>
+              <input id="sl-qdmax" type="range" min="0.5" max="15.0" step="0.5" value="6.0" class="accent-[#1CBDD4]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PANEL 4: ALL LIVE CALCULATIONS -->
+        <div id="tab-calcs" class="tab-panel hidden space-y-4">
+
+          <div class="sec-block space-y-1.5">
+            <span class="font-bold block">1. Kinematics & Joint State</span>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono tabular-nums text-sm">
+              <span class="font-sans text-[var(--muted-foreground)]">q actual (°):</span><span id="c-q" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">q<sub>d</sub> desired (°):</span><span id="c-qd-pos" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">e = q<sub>d</sub>−q (°):</span><span id="c-eq" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">q̇ (rad/s):</span><span id="c-qd" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">q̈ (rad/s²):</span><span id="c-qdd" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">p₁ shoulder (m):</span><span id="c-p1" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">p₂ elbow (m):</span><span id="c-p2" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">p₃ TCP (m):</span><span id="c-p3" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">p<sub>d</sub> target (m):</span><span id="c-pd" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">ṗ = J(q)q̇ (m/s):</span><span id="c-vel" class="text-right">0, 0, 0</span>
+            </div>
+            <div class="pt-1">
+              <span class="text-[var(--muted-foreground)] block mb-1">Linear Jacobian J<sub>v</sub>(q) [m/rad]:</span>
+              <pre id="c-jac" class="p-2 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono text-xs sm:text-sm overflow-x-auto m-0"></pre>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-1.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">2. Link Mass, CoM & Inertia</span>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono tabular-nums text-sm">
+              <span class="font-sans text-[var(--muted-foreground)]">l<sub>c1..3</sub> (m):</span><span id="c-lc" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">z<sub>c1..3</sub> (m):</span><span id="c-zc" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">m₁, m₂, m₃ (kg):</span><span id="c-m" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Total Mass (kg):</span><span id="c-mtot" class="text-right">0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">I₁, I₂, I₃ (kg·m²):</span><span id="c-i" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">b₁, b₂, b₃ (Nms):</span><span id="c-b" class="text-right">0, 0, 0</span>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-2 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">3. Dynamics: Mq̈ + Cq̇ + G + Bq̇ = τ + τ<sub>imp</sub></span>
+            <div>
+              <span class="text-[var(--muted-foreground)] block mb-1">Inertia Matrix M(q) [kg·m²]:</span>
+              <pre id="c-M" class="p-2 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono text-xs sm:text-sm overflow-x-auto m-0"></pre>
+            </div>
+            <div>
+              <span class="text-[var(--muted-foreground)] block mb-1">Coriolis Matrix C(q, q̇) [N·m·s/rad]:</span>
+              <pre id="c-Cmat" class="p-2 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono text-xs sm:text-sm overflow-x-auto m-0"></pre>
+            </div>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono tabular-nums text-sm pt-1">
+              <span class="font-sans text-[var(--muted-foreground)]">C(q,q̇)q̇ (N·m):</span><span id="c-Cvec" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Gravity G(q) (N·m):</span><span id="c-G" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Friction Bq̇ (N·m):</span><span id="c-Bq" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">F<sub>impact</sub>(t) (N):</span><span id="c-fext" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">τ<sub>imp</sub> = JᵀF (N·m):</span><span id="c-text" class="text-right text-[#e11d48] font-semibold">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">τ<sub>cmd</sub> unsat (N·m):</span><span id="c-tcmd" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">τ motor (N·m):</span><span id="c-tapp" class="text-right font-semibold text-[#1CBDD4]">0, 0, 0</span>
+            </div>
+          </div>
+
+          <div class="sec-block space-y-1.5 pt-2 border-t border-[var(--border)]">
+            <span class="font-bold block">4. Energy & Mechanical Power</span>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-1 font-mono tabular-nums text-sm">
+              <span class="font-sans text-[var(--muted-foreground)]">K₁, K₂, K₃ (J):</span><span id="c-kparts" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Kinetic K = ½q̇ᵀMq̇:</span><span id="c-k" class="text-right font-semibold">0.00 J</span>
+              <span class="font-sans text-[var(--muted-foreground)]">U₁, U₂, U₃ (J):</span><span id="c-uparts" class="text-right">0, 0, 0</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Potential U = ∑m<sub>i</sub>gz<sub>ci</sub>:</span><span id="c-u" class="text-right font-semibold">0.00 J</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Total E = K + U:</span><span id="c-etot" class="text-right font-semibold">0.00 J</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Motor Power τᵀq̇:</span><span id="c-pow" class="text-right">0.00 W</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Impact Power τ<sub>imp</sub>ᵀq̇:</span><span id="c-pext" class="text-right">0.00 W</span>
+              <span class="font-sans text-[var(--muted-foreground)]">Friction Loss q̇ᵀBq̇:</span><span id="c-pf" class="text-right">0.00 W</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT VISUALIZATION & DUAL GRAPH STUDIO ==================== -->
+    <main class="flex flex-col flex-1 min-w-0 min-h-0">
+
+      <div id="viewport-wrap" class="relative h-[47%] min-h-[220px] shrink-0 overflow-hidden">
+        <canvas id="gl-canvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+        <canvas id="overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <div id="reach-warn" class="hidden absolute top-2.5 left-3 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold" style="background:rgba(180,83,9,0.92); color:#fffbeb;">
+          ⚠ Trajectory points beyond reach clamped to workspace boundary
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-y border-[var(--border)] bg-[var(--card)] shrink-0 text-xs sm:text-sm">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+          <span><strong class="font-sans text-[var(--muted-foreground)]">q:</strong> <span id="hud-q" class="font-semibold">0.0, 45.0, -65.0°</span></span>
+          <span><strong class="font-sans text-[var(--muted-foreground)]">TCP:</strong> <span id="hud-p" class="font-semibold">0.00, 0.00, 0.00 m</span></span>
+          <span><strong class="font-sans text-[var(--muted-foreground)]">‖e‖:</strong> <span id="hud-err" class="font-bold text-[#1CBDD4]">0.0 mm</span></span>
+          <span class="hidden xl:inline text-[var(--muted-foreground)] font-sans">· Red(--) Desired · Cyan(—) Actual</span>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <span class="text-[var(--muted-foreground)] mr-1 hidden sm:inline">View:</span>
+          <button data-cam="iso" class="cam-btn pill-active px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-xs sm:text-sm">3D Iso</button>
+          <button data-cam="xy" class="cam-btn px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-xs sm:text-sm">Top XY</button>
+          <button data-cam="xz" class="cam-btn px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-xs sm:text-sm">Front XZ</button>
+          <button data-cam="yz" class="cam-btn px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-xs sm:text-sm">Side YZ</button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-[245px] flex flex-col bg-[var(--background)] overflow-hidden">
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--border)] bg-[var(--sidebar)] shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-semibold text-[var(--muted-foreground)] mr-1">Active Graphs (2 at a time):</span>
+            <button data-gpair="traj-err" class="gpair-btn pill-active px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm cursor-pointer">
+              Trajectory & Error
+            </button>
+            <button data-gpair="traj-torque" class="gpair-btn px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm cursor-pointer">
+              Trajectory & Torque
+            </button>
+            <button data-gpair="traj-energy" class="gpair-btn px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm cursor-pointer">
+              Trajectory & Energy
+            </button>
+            <button data-gpair="torque-energy" class="gpair-btn px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm cursor-pointer">
+              Torque & Energy
+            </button>
+            <button data-gpair="err-torque" class="gpair-btn px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs sm:text-sm cursor-pointer">
+              Error & Torque
+            </button>
+          </div>
+          <span id="impact-chart-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e11d48]/15 text-[#e11d48] border border-[#e11d48]/40">
+            ⚡ Shaded band = Impact Pulse [t₀, t₀+Δt]
+          </span>
+        </div>
+
+        <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)]">
+
+          <div id="card-traj" class="min-w-0 min-h-0 flex flex-col p-3 bg-[var(--card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm">Trajectory: Desired (--) vs Actual (—)</span>
+              </div>
+              <div class="flex items-center gap-1 font-mono text-xs sm:text-sm">
+                <button data-taxis="all" class="taxis-btn pill-active px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">XYZ</button>
+                <button data-taxis="0" class="taxis-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#ef4444;">X only</button>
+                <button data-taxis="1" class="taxis-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#10b981;">Y only</button>
+                <button data-taxis="2" class="taxis-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#3b82f6;">Z only</button>
+              </div>
+            </div>
+            <div class="flex-1 min-h-0 w-full relative">
+              <canvas id="chart-traj" class="w-full h-full"></canvas>
+            </div>
+          </div>
+
+          <div id="card-err" class="min-w-0 min-h-0 flex flex-col p-3 bg-[var(--card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0">
+              <span class="font-bold text-sm">Cartesian Error ‖p<sub>d</sub> − p‖ (mm)</span>
+              <div class="flex items-center gap-3 font-mono tabular-nums text-xs sm:text-sm">
+                <span id="stat-err-cur" class="font-bold text-[#1CBDD4]">0.0 mm</span>
+                <span class="text-[var(--muted-foreground)]">RMSE: <strong id="stat-err-rmse" class="text-[var(--foreground)]">0.0</strong></span>
+                <span class="text-[var(--muted-foreground)]">Peak: <strong id="stat-err-max" class="text-[var(--foreground)]">0.0</strong></span>
+              </div>
+            </div>
+            <div class="flex-1 min-h-0 w-full relative">
+              <canvas id="chart-err" class="w-full h-full"></canvas>
+            </div>
+          </div>
+
+          <div id="card-torque" class="hidden min-w-0 min-h-0 flex-col p-3 bg-[var(--card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0">
+              <span class="font-bold text-sm">Actuator Joint Torque τ (N·m)</span>
+              <div class="flex items-center gap-3 font-mono tabular-nums font-semibold text-xs sm:text-sm">
+                <span style="color:#ef4444;">τ₁:<span id="stat-t1">0.0</span></span>
+                <span style="color:#10b981;">τ₂:<span id="stat-t2">0.0</span></span>
+                <span style="color:#3b82f6;">τ₃:<span id="stat-t3">0.0</span></span>
+              </div>
+            </div>
+            <div class="flex-1 min-h-0 w-full relative">
+              <canvas id="chart-torque" class="w-full h-full"></canvas>
+            </div>
+          </div>
+
+          <div id="card-energy" class="hidden min-w-0 min-h-0 flex-col p-3 bg-[var(--card)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-1.5 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm">Mechanical Energy (J)</span>
+                <div class="flex items-center gap-2 font-mono tabular-nums text-xs sm:text-sm font-semibold">
+                  <span style="color:#10b981;">K:<span id="stat-ek">0.00</span></span>
+                  <span style="color:#f59e0b;">U:<span id="stat-eu">0.00</span></span>
+                  <span style="color:#8b5cf6;">E:<span id="stat-etot">0.00</span></span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 font-mono text-xs sm:text-sm">
+                <button data-efilt="all" class="efilt-btn pill-active px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" title="Dual tight axes: U & E on left, K on right">Dual K/UE</button>
+                <button data-efilt="K" class="efilt-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#10b981;">K</button>
+                <button data-efilt="U" class="efilt-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#f59e0b;">U</button>
+                <button data-efilt="E" class="efilt-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" style="color:#8b5cf6;">E</button>
+              </div>
+            </div>
+            <div class="flex-1 min-h-0 w-full relative">
+              <canvas id="chart-energy" class="w-full h-full"></canvas>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  const DEG = Math.PI / 180;
+  const RAD = 180 / Math.PI;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  const state = {
+    L: [0.60, 0.85, 0.75],
+    m: [3.5, 3.0, 2.2],
+    I: [0.080, 0.181, 0.103],
+    autoInertia: true,
+    b: [0.35, 0.30, 0.20],
+    gravity: 9.81,
+
+    q0: [0 * DEG, 45 * DEG, -65 * DEG],
+    q: [0 * DEG, 45 * DEG, -65 * DEG],
+    qd: [0, 0, 0],
+    qdd: [0, 0, 0],
+    tauCmd: [0, 0, 0],
+    tau: [0, 0, 0],
+    intErr: [0, 0, 0],
+
+    tauMax: 150,
+    qdMax: 6.0,
+
+    closedLoop: true,
+    ctrlMethod: 'ctc',
+    gains: {
+      pid: { kp: [180, 260, 160], ki: [45, 90, 55], kd: [26, 36, 22], imax: [3.0, 3.0, 3.0] },
+      ctc: { kp: [144, 144, 144], kd: [24, 24, 24] },
+      pdplus: { kp: [160, 220, 130], kv: [28, 36, 20] }
+    },
+
+    impact: {
+      enabled: false,
+      link: 3,
+      dir: '-Z',
+      peakForce: 85,
+      startTime: 2.2,
+      pulseDur: 0.40
+    },
+
+    trajMode: 'flat',
+    flatShape: 'circle',
+    shape3D: 'helix',
+    showGuide: true,
+    center: [0.75, 0.00, 0.75],
+    span: 0.60,
+    zSpan: 0.45,
+    tiltX: 0,
+    tiltY: 0,
+
+    nPoints: 40,
+    nominalDuration: 6.0,
+    effectiveDuration: 6.0,
+    vMax: 1.50,
+    pathLength: 0,
+    peakSpeed: 0,
+    waypoints3D: [],
+    waypointsQ: [],
+    desiredPreview: [],
+    anyClamped: false,
+
+    activePair: ['traj', 'err'],
+    trajAxisFilter: 'all',
+    energyFilter: 'all',
+
+    running: false,
+    simTime: 0,
+    actualTrail: [],
+    telemetry: [],
+    errSumSq: 0,
+    errCount: 0,
+    errMax: 0,
+    errCur: 0,
+
+    cam: {
+      azim: -0.78,
+      elev: 0.42,
+      dist: 2.9,
+      target: [0.22, 0.0, 0.68]
+    }
+  };
+
+  function recomputeAutoInertia() {
+    if (!state.autoInertia) return;
+    const [L1, L2, L3] = state.L;
+    const [m1, m2, m3] = state.m;
+    state.I[0] = +(0.015 * m1 + (1 / 12) * m1 * (0.30 * L1) ** 2).toFixed(4);
+    state.I[1] = +((1 / 12) * m2 * L2 * L2).toFixed(4);
+    state.I[2] = +((1 / 12) * m3 * L3 * L3).toFixed(4);
+    document.getElementById('num-i1').value = state.I[0].toFixed(3);
+    document.getElementById('num-i2').value = state.I[1].toFixed(3);
+    document.getElementById('num-i3').value = state.I[2].toFixed(3);
+  }
+
+  function forwardKinematics(q) {
+    const [q1, q2, q3] = q;
+    const [L1, L2, L3] = state.L;
+    const c1 = Math.cos(q1), s1 = Math.sin(q1);
+    const c2 = Math.cos(q2), s2 = Math.sin(q2);
+    const c23 = Math.cos(q2 + q3), s23 = Math.sin(q2 + q3);
+
+    const p0 = [0, 0, 0];
+    const p1 = [0, 0, L1];
+    const r2 = L2 * c2;
+    const p2 = [r2 * c1, r2 * s1, L1 + L2 * s2];
+    const r3 = r2 + L3 * c23;
+    const p3 = [r3 * c1, r3 * s1, L1 + L2 * s2 + L3 * s23];
+    return { p0, p1, p2, p3 };
+  }
+
+  function computeJacobian(q) {
+    const [q1, q2, q3] = q;
+    const [, L2, L3] = state.L;
+    const c1 = Math.cos(q1), s1 = Math.sin(q1);
+    const c2 = Math.cos(q2), s2 = Math.sin(q2);
+    const c23 = Math.cos(q2 + q3), s23 = Math.sin(q2 + q3);
+
+    const r = L2 * c2 + L3 * c23;
+    const zRel = L2 * s2 + L3 * s23;
+
+    return [
+      [-r * s1, -zRel * c1, -L3 * s23 * c1],
+      [ r * c1, -zRel * s1, -L3 * s23 * s1],
+      [      0,          r,       L3 * c23]
+    ];
+  }
+
+  function getDirectionUnit(dirStr) {
+    switch (dirStr) {
+      case '+X': return [ 1,  0,  0];
+      case '-X': return [-1,  0,  0];
+      case '+Y': return [ 0,  1,  0];
+      case '-Y': return [ 0, -1,  0];
+      case '+Z': return [ 0,  0,  1];
+      default:   return [ 0,  0, -1];
+    }
+  }
+
+  function computeImpactPulse(q, t) {
+    const imp = state.impact;
+    const unit = getDirectionUnit(imp.dir);
+    let mag = 0;
+
+    if (imp.enabled && t >= imp.startTime && t <= imp.startTime + imp.pulseDur && imp.pulseDur > 1e-4) {
+      const phase = (t - imp.startTime) / imp.pulseDur;
+      mag = imp.peakForce * Math.sin(Math.PI * phase);
+    }
+
+    const F = [unit[0] * mag, unit[1] * mag, unit[2] * mag];
+    const [q1, q2, q3] = q;
+    const [L1, L2, L3] = state.L;
+    const c1 = Math.cos(q1), s1 = Math.sin(q1);
+    const c2 = Math.cos(q2), s2 = Math.sin(q2);
+    const c23 = Math.cos(q2 + q3), s23 = Math.sin(q2 + q3);
+
+    let pApp = [0, 0, 0];
+    let Jlink = [[0,0,0], [0,0,0], [0,0,0]];
+
+    if (imp.link === 1) {
+      const r1 = 0.15;
+      pApp = [r1 * c1, r1 * s1, 0.5 * L1];
+      Jlink = [
+        [-r1 * s1, 0, 0],
+        [ r1 * c1, 0, 0],
+        [       0, 0, 0]
+      ];
+    } else if (imp.link === 2) {
+      const l2 = 0.5 * L2;
+      const r = l2 * c2;
+      const zRel = l2 * s2;
+      pApp = [r * c1, r * s1, L1 + zRel];
+      Jlink = [
+        [-r * s1, -zRel * c1, 0],
+        [ r * c1, -zRel * s1, 0],
+        [      0,          r, 0]
+      ];
+    } else {
+      const r = L2 * c2 + L3 * c23;
+      const zRel = L2 * s2 + L3 * s23;
+      pApp = [r * c1, r * s1, L1 + zRel];
+      Jlink = [
+        [-r * s1, -zRel * c1, -L3 * s23 * c1],
+        [ r * c1, -zRel * s1, -L3 * s23 * s1],
+        [      0,          r,       L3 * c23]
+      ];
+    }
+
+    const tauExt = [
+      Jlink[0][0] * F[0] + Jlink[1][0] * F[1] + Jlink[2][0] * F[2],
+      Jlink[0][1] * F[0] + Jlink[1][1] * F[1] + Jlink[2][1] * F[2],
+      Jlink[0][2] * F[0] + Jlink[1][2] * F[1] + Jlink[2][2] * F[2]
+    ];
+
+    return { F, mag, unit, pApp, tauExt };
+  }
+
+  function inverseKinematics(target, prevQ = null) {
+    const [L1, L2, L3] = state.L;
+    let [x, y, z] = target;
+    let clamped = false;
+
+    let r = Math.hypot(x, y);
+    let q1 = r > 1e-6 ? Math.atan2(y, x) : (prevQ ? prevQ[0] : 0);
+    let h = z - L1;
+    let d = Math.hypot(r, h);
+
+    const eps = 0.015 * (L2 + L3);
+    const dMin = Math.abs(L2 - L3) + eps;
+    const dMax = (L2 + L3) - eps;
+
+    if (d > dMax) {
+      const s = dMax / d;
+      r *= s; h *= s; d = dMax;
+      clamped = true;
+    } else if (d < dMin) {
+      if (d < 1e-6) { r = dMin; h = 0; }
+      else { const s = dMin / d; r *= s; h *= s; }
+      d = dMin;
+      clamped = true;
+    }
+
+    const D = clamp((r * r + h * h - L2 * L2 - L3 * L3) / (2 * L2 * L3), -1, 1);
+    let q3 = -Math.acos(D);
+    let q2 = Math.atan2(h, r) - Math.atan2(L3 * Math.sin(q3), L2 + L3 * Math.cos(q3));
+
+    if (prevQ) {
+      const unwrap = (ang, ref) => {
+        while (ang - ref > Math.PI) ang -= 2 * Math.PI;
+        while (ang - ref < -Math.PI) ang += 2 * Math.PI;
+        return ang;
+      };
+      q1 = unwrap(q1, prevQ[0]);
+      q2 = unwrap(q2, prevQ[1]);
+      q3 = unwrap(q3, prevQ[2]);
+    }
+
+    const pClamped = [r * Math.cos(q1), r * Math.sin(q1), L1 + h];
+    return { q: [q1, q2, q3], p: pClamped, clamped };
+  }
+
+  function computeDynamics(q, qd) {
+    const [L1, L2, L3] = state.L;
+    const m1 = Math.max(0.05, state.m[0]);
+    const m2 = Math.max(0.05, state.m[1]);
+    const m3 = Math.max(0.05, state.m[2]);
+    const I1 = Math.max(1e-4, state.I[0]);
+    const I2 = Math.max(1e-4, state.I[1]);
+    const I3 = Math.max(1e-4, state.I[2]);
+    const g = state.gravity;
+
+    const lc1 = 0.5 * L1, lc2 = 0.5 * L2, lc3 = 0.5 * L3;
+    const [, q2, q3] = q;
+    const [dq1, dq2, dq3] = qd;
+
+    const c2 = Math.cos(q2), s2 = Math.sin(q2);
+    const c3 = Math.cos(q3), s3 = Math.sin(q3);
+    const c23 = Math.cos(q2 + q3), s23 = Math.sin(q2 + q3);
+
+    const rc3 = L2 * c2 + lc3 * c23;
+    const j2 = m2 * lc2 * lc2 + I2;
+    const j3 = m3 * lc3 * lc3 + I3;
+
+    const M11 = I1 + j2 * c2 * c2 + m3 * rc3 * rc3 + I3 * c23 * c23;
+    const M22 = j2 + m3 * L2 * L2 + j3 + 2 * m3 * L2 * lc3 * c3;
+    const M23 = j3 + m3 * L2 * lc3 * c3;
+    const M33 = j3;
+    const M = [
+      [M11,   0,   0],
+      [  0, M22, M23],
+      [  0, M23, M33]
+    ];
+
+    const a2 = -j2 * c2 * s2 - m3 * rc3 * (L2 * s2 + lc3 * s23) - I3 * c23 * s23;
+    const a3 = -m3 * rc3 * lc3 * s23 - I3 * c23 * s23;
+    const h = -m3 * L2 * lc3 * s3;
+
+    const Cmat = [
+      [a2 * dq2 + a3 * dq3, a2 * dq1,            a3 * dq1],
+      [-a2 * dq1,           h * dq3,             h * (dq2 + dq3)],
+      [-a3 * dq1,          -h * dq2,             0]
+    ];
+
+    const Cvec = [
+      Cmat[0][0] * dq1 + Cmat[0][1] * dq2 + Cmat[0][2] * dq3,
+      Cmat[1][0] * dq1 + Cmat[1][1] * dq2 + Cmat[1][2] * dq3,
+      Cmat[2][0] * dq1 + Cmat[2][1] * dq2 + Cmat[2][2] * dq3
+    ];
+
+    const G = [
+      0,
+      g * (m2 * lc2 + m3 * L2) * c2 + g * m3 * lc3 * c23,
+      g * m3 * lc3 * c23
+    ];
+
+    const Bq = [state.b[0] * dq1, state.b[1] * dq2, state.b[2] * dq3];
+
+    const zc1 = lc1;
+    const zc2 = L1 + lc2 * s2;
+    const zc3 = L1 + L2 * s2 + lc3 * s23;
+
+    const K1 = 0.5 * I1 * dq1 * dq1;
+    const K2 = 0.5 * (j2 * c2 * c2 * dq1 * dq1 + j2 * dq2 * dq2);
+    const dq23 = dq2 + dq3;
+    const K3 = 0.5 * (
+      (m3 * rc3 * rc3 + I3 * c23 * c23) * dq1 * dq1 +
+      m3 * (L2 * L2 * dq2 * dq2 + lc3 * lc3 * dq23 * dq23 + 2 * L2 * lc3 * c3 * dq2 * dq23) +
+      I3 * dq23 * dq23
+    );
+    const K = K1 + K2 + K3;
+
+    const U1 = m1 * g * zc1;
+    const U2 = m2 * g * zc2;
+    const U3 = m3 * g * zc3;
+    const U = U1 + U2 + U3;
+
+    return {
+      M, Cmat, Cvec, G, Bq,
+      lc: [lc1, lc2, lc3],
+      zc: [zc1, zc2, zc3],
+      Kparts: [K1, K2, K3], K,
+      Uparts: [U1, U2, U3], U,
+      E: K + U
+    };
+  }
+
+  function computeControlTorque(q, qd, qDes, qdDes, qddDes, dt, updateIntegral = false) {
+    let tauCmd = [0, 0, 0];
+
+    if (!state.closedLoop) {
+      const dynDes = computeDynamics(qDes, qdDes);
+      tauCmd = [
+        dynDes.M[0][0] * qddDes[0] + dynDes.Cvec[0] + dynDes.G[0],
+        dynDes.M[1][1] * qddDes[1] + dynDes.M[1][2] * qddDes[2] + dynDes.Cvec[1] + dynDes.G[1],
+        dynDes.M[2][1] * qddDes[1] + dynDes.M[2][2] * qddDes[2] + dynDes.Cvec[2] + dynDes.G[2]
+      ];
+    } else {
+      const e = [qDes[0] - q[0], qDes[1] - q[1], qDes[2] - q[2]];
+      const ed = [qdDes[0] - qd[0], qdDes[1] - qd[1], qdDes[2] - qd[2]];
+
+      if (state.ctrlMethod === 'pid') {
+        const { kp, ki, kd, imax } = state.gains.pid;
+        const intNext = [0, 0, 0];
+        for (let i = 0; i < 3; i++) {
+          intNext[i] = clamp(state.intErr[i] + e[i] * dt, -imax[i], imax[i]);
+          if (updateIntegral) state.intErr[i] = intNext[i];
+          tauCmd[i] = kp[i] * e[i] + ki[i] * intNext[i] + kd[i] * ed[i];
+        }
+      } else if (state.ctrlMethod === 'ctc') {
+        const { kp, kd } = state.gains.ctc;
+        const dyn = computeDynamics(q, qd);
+        const v = [
+          qddDes[0] + kd[0] * ed[0] + kp[0] * e[0],
+          qddDes[1] + kd[1] * ed[1] + kp[1] * e[1],
+          qddDes[2] + kd[2] * ed[2] + kp[2] * e[2]
+        ];
+        tauCmd = [
+          dyn.M[0][0] * v[0] + dyn.Cvec[0] + dyn.G[0] + dyn.Bq[0],
+          dyn.M[1][1] * v[1] + dyn.M[1][2] * v[2] + dyn.Cvec[1] + dyn.G[1] + dyn.Bq[1],
+          dyn.M[2][1] * v[1] + dyn.M[2][2] * v[2] + dyn.Cvec[2] + dyn.G[2] + dyn.Bq[2]
+        ];
+      } else if (state.ctrlMethod === 'pdplus') {
+        const { kp, kv } = state.gains.pdplus;
+        const dyn = computeDynamics(q, qd);
+        const C_qdd = [
+          dyn.Cmat[0][0] * qdDes[0] + dyn.Cmat[0][1] * qdDes[1] + dyn.Cmat[0][2] * qdDes[2],
+          dyn.Cmat[1][0] * qdDes[0] + dyn.Cmat[1][1] * qdDes[1] + dyn.Cmat[1][2] * qdDes[2],
+          dyn.Cmat[2][0] * qdDes[0] + dyn.Cmat[2][1] * qdDes[1] + dyn.Cmat[2][2] * qdDes[2]
+        ];
+        tauCmd = [
+          kp[0] * e[0] + kv[0] * ed[0] + dyn.M[0][0] * qddDes[0] + C_qdd[0] + dyn.G[0] + state.b[0] * qdDes[0],
+          kp[1] * e[1] + kv[1] * ed[1] + dyn.M[1][1] * qddDes[1] + dyn.M[1][2] * qddDes[2] + C_qdd[1] + dyn.G[1] + state.b[1] * qdDes[1],
+          kp[2] * e[2] + kv[2] * ed[2] + dyn.M[2][1] * qddDes[1] + dyn.M[2][2] * qddDes[2] + C_qdd[2] + dyn.G[2] + state.b[2] * qdDes[2]
+        ];
+      }
+    }
+
+    const tMax = state.tauMax;
+    const tauSat = [
+      clamp(tauCmd[0], -tMax, tMax),
+      clamp(tauCmd[1], -tMax, tMax),
+      clamp(tauCmd[2], -tMax, tMax)
+    ];
+
+    for (let i = 0; i < 3; i++) {
+      if (qd[i] >= state.qdMax && tauSat[i] > 0) tauSat[i] = 0;
+      if (qd[i] <= -state.qdMax && tauSat[i] < 0) tauSat[i] = 0;
+    }
+
+    return { tauCmd, tauSat };
+  }
+
+  function forwardDynamics(q, qd, tau, tEval) {
+    const dyn = computeDynamics(q, qd);
+    const { tauExt } = computeImpactPulse(q, tEval);
+
+    const r0 = tau[0] + tauExt[0] - dyn.Cvec[0] - dyn.G[0] - dyn.Bq[0];
+    const r1 = tau[1] + tauExt[1] - dyn.Cvec[1] - dyn.G[1] - dyn.Bq[1];
+    const r2 = tau[2] + tauExt[2] - dyn.Cvec[2] - dyn.G[2] - dyn.Bq[2];
+
+    const M11 = dyn.M[0][0];
+    const M22 = dyn.M[1][1], M23 = dyn.M[1][2], M33 = dyn.M[2][2];
+    const det = Math.max(1e-8, M22 * M33 - M23 * M23);
+
+    const qdd = [
+      r0 / M11,
+      (M33 * r1 - M23 * r2) / det,
+      (-M23 * r1 + M22 * r2) / det
+    ];
+
+    for (let i = 0; i < 3; i++) {
+      if ((qd[i] >= state.qdMax && qdd[i] > 0) || (qd[i] <= -state.qdMax && qdd[i] < 0)) {
+        qdd[i] = 0;
+      }
+    }
+    return qdd;
+  }
+
+  function stepRK4(t0, dt, des) {
+    const q = state.q;
+    const qd = state.qd;
+    const { tauCmd, tauSat } = computeControlTorque(q, qd, des.q, des.qd, des.qdd, dt, true);
+    state.tauCmd = tauCmd;
+    state.tau = tauSat;
+
+    const k1_q = qd;
+    const k1_v = forwardDynamics(q, qd, tauSat, t0);
+    state.qdd = k1_v;
+
+    const q2 = [q[0] + 0.5 * dt * k1_q[0], q[1] + 0.5 * dt * k1_q[1], q[2] + 0.5 * dt * k1_q[2]];
+    const v2 = [qd[0] + 0.5 * dt * k1_v[0], qd[1] + 0.5 * dt * k1_v[1], qd[2] + 0.5 * dt * k1_v[2]];
+    const k2_q = v2;
+    const k2_v = forwardDynamics(q2, v2, tauSat, t0 + 0.5 * dt);
+
+    const q3 = [q[0] + 0.5 * dt * k2_q[0], q[1] + 0.5 * dt * k2_q[1], q[2] + 0.5 * dt * k2_q[2]];
+    const v3 = [qd[0] + 0.5 * dt * k2_v[0], qd[1] + 0.5 * dt * k2_v[1], qd[2] + 0.5 * dt * k2_v[2]];
+    const k3_q = v3;
+    const k3_v = forwardDynamics(q3, v3, tauSat, t0 + 0.5 * dt);
+
+    const q4 = [q[0] + dt * k3_q[0], q[1] + dt * k3_q[1], q[2] + dt * k3_q[2]];
+    const v4 = [qd[0] + dt * k3_v[0], qd[1] + dt * k3_v[1], qd[2] + dt * k3_v[2]];
+    const k4_q = v4;
+    const k4_v = forwardDynamics(q4, v4, tauSat, t0 + dt);
+
+    for (let i = 0; i < 3; i++) {
+      q[i] += (dt / 6) * (k1_q[i] + 2 * k2_q[i] + 2 * k3_q[i] + k4_q[i]);
+      qd[i] = clamp(qd[i] + (dt / 6) * (k1_v[i] + 2 * k2_v[i] + 2 * k3_v[i] + k4_v[i]), -state.qdMax, state.qdMax);
+    }
+  }
+
+  function getPlaneAxes() {
+    const rx = state.tiltX * DEG;
+    const ry = state.tiltY * DEG;
+    const cx = Math.cos(rx), sx = Math.sin(rx);
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const ex = [cy, 0, -sy];
+    const ey = [sy * sx, cx, cy * sx];
+    const ez = [sy * cx, -sx, cy * cx];
+    return { ex, ey, ez };
+  }
+
+  function buildFlatShape2D(shape) {
+    const pts = [];
+    const M = 120;
+    if (shape === 'circle') {
+      for (let i = 0; i <= M; i++) {
+        const a = (i / M) * Math.PI * 2;
+        pts.push({ u: 0.40 * Math.cos(a), v: 0.40 * Math.sin(a) });
+      }
+    } else if (shape === 'square') {
+      const c = [[-0.36,-0.36],[0.36,-0.36],[0.36,0.36],[-0.36,0.36],[-0.36,-0.36]];
+      for (let s = 0; s < 4; s++) {
+        for (let i = 0; i < 30; i++) {
+          const f = i / 30;
+          pts.push({ u: c[s][0] + f * (c[s+1][0] - c[s][0]), v: c[s][1] + f * (c[s+1][1] - c[s][1]) });
+        }
+      }
+      pts.push({ u: -0.36, v: -0.36 });
+    } else if (shape === 'fig8') {
+      for (let i = 0; i <= M; i++) {
+        const a = (i / M) * Math.PI * 2;
+        pts.push({ u: 0.42 * Math.sin(a), v: 0.26 * Math.sin(2 * a) });
+      }
+    } else if (shape === 'triangle') {
+      const c = [[0, 0.40], [-0.38, -0.30], [0.38, -0.30], [0, 0.40]];
+      for (let s = 0; s < 3; s++) {
+        for (let i = 0; i < 40; i++) {
+          const f = i / 40;
+          pts.push({ u: c[s][0] + f * (c[s+1][0] - c[s][0]), v: c[s][1] + f * (c[s+1][1] - c[s][1]) });
+        }
+      }
+      pts.push({ u: 0, v: 0.40 });
+    } else if (shape === 'line') {
+      for (let i = 0; i <= 60; i++) {
+        const f = i / 60 - 0.5;
+        pts.push({ u: f * 0.80, v: f * 0.50 });
+      }
+    }
+    return pts;
+  }
+
+  function generateRaw3DCurve() {
+    const [cx, cy, cz] = state.center;
+    const S = state.span;
+    const H = state.zSpan;
+
+    if (state.trajMode === 'flat') {
+      const flatPts = buildFlatShape2D(state.flatShape);
+      const { ex, ey } = getPlaneAxes();
+      return flatPts.map(({ u, v }) => [
+        cx + (u * S) * ex[0] + (v * S) * ey[0],
+        cy + (u * S) * ex[1] + (v * S) * ey[1],
+        cz + (u * S) * ex[2] + (v * S) * ey[2]
+      ]);
+    } else {
+      const pts = [];
+      const M = 180;
+      const R = 0.45 * S;
+      if (state.shape3D === 'helix') {
+        const turns = 2.0;
+        for (let i = 0; i <= M; i++) {
+          const f = i / M;
+          const a = f * Math.PI * 2 * turns;
+          pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a), cz + (f - 0.5) * H]);
+        }
+      } else if (state.shape3D === 'saddle') {
+        for (let i = 0; i <= M; i++) {
+          const a = (i / M) * Math.PI * 2;
+          pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a), cz + 0.5 * H * Math.sin(2 * a)]);
+        }
+      } else if (state.shape3D === 'lissajous') {
+        for (let i = 0; i <= M; i++) {
+          const a = (i / M) * Math.PI * 2;
+          pts.push([cx + R * Math.sin(a), cy + R * Math.sin(2 * a), cz + 0.5 * H * Math.cos(3 * a)]);
+        }
+      } else if (state.shape3D === 'diag') {
+        for (let i = 0; i <= M; i++) {
+          const f = i / M;
+          pts.push([
+            cx + (f - 0.5) * S * 0.7,
+            cy + (f - 0.5) * S * 0.9,
+            cz - 0.35 * H + H * Math.sin(Math.PI * f)
+          ]);
+        }
+      }
+      return pts;
+    }
+  }
+
+  function rebuildTrajectory() {
+    const raw3D = generateRaw3DCurve();
+    if (raw3D.length < 2) return;
+
+    const cum = [0];
+    for (let i = 1; i < raw3D.length; i++) {
+      cum.push(cum[i - 1] + Math.hypot(
+        raw3D[i][0] - raw3D[i - 1][0],
+        raw3D[i][1] - raw3D[i - 1][1],
+        raw3D[i][2] - raw3D[i - 1][2]
+      ));
+    }
+    const totalRaw = cum[cum.length - 1];
+    if (totalRaw < 1e-5) return;
+
+    const N = state.nPoints;
+    const wp3D = [];
+    const wpQ = [];
+    let clampedAny = false;
+    let idx = 0;
+
+    for (let k = 0; k < N; k++) {
+      const sTarget = (k / (N - 1)) * totalRaw;
+      while (idx < cum.length - 2 && cum[idx + 1] < sTarget) idx++;
+      const seg = cum[idx + 1] - cum[idx] || 1e-9;
+      const alpha = (sTarget - cum[idx]) / seg;
+      const p = [
+        raw3D[idx][0] + alpha * (raw3D[idx + 1][0] - raw3D[idx][0]),
+        raw3D[idx][1] + alpha * (raw3D[idx + 1][1] - raw3D[idx][1]),
+        raw3D[idx][2] + alpha * (raw3D[idx + 1][2] - raw3D[idx][2])
+      ];
+      const prevQ = wpQ.length > 0 ? wpQ[wpQ.length - 1] : null;
+      const ik = inverseKinematics(p, prevQ);
+      if (ik.clamped) clampedAny = true;
+      wp3D.push(ik.p);
+      wpQ.push(ik.q);
+    }
+
+    let arc = 0;
+    for (let i = 1; i < wp3D.length; i++) {
+      arc += Math.hypot(wp3D[i][0] - wp3D[i - 1][0], wp3D[i][1] - wp3D[i - 1][1], wp3D[i][2] - wp3D[i - 1][2]);
+    }
+
+    state.waypoints3D = wp3D;
+    state.waypointsQ = wpQ;
+    state.pathLength = arc;
+    state.anyClamped = clampedAny;
+
+    syncTimingAndPreview();
+    document.getElementById('reach-warn').classList.toggle('hidden', !clampedAny);
+    drawActiveCharts();
+  }
+
+  function syncTimingAndPreview() {
+    const minTForVmax = state.pathLength > 1e-4 ? (1.875 * state.pathLength) / Math.max(0.05, state.vMax) : 0;
+    state.effectiveDuration = Math.max(state.nominalDuration, minTForVmax);
+    state.peakSpeed = state.effectiveDuration > 1e-4 ? (1.875 * state.pathLength) / state.effectiveDuration : 0;
+
+    const prev = [];
+    const M = 120;
+    const T = state.effectiveDuration;
+    if (state.waypointsQ.length >= 2) {
+      for (let i = 0; i <= M; i++) {
+        const t = (i / M) * T;
+        const des = sampleDesiredJoint(t);
+        prev.push({ t, p: forwardKinematics(des.q).p3 });
+      }
+    }
+    state.desiredPreview = prev;
+    updateTimingUI();
+  }
+
+  function updateTimingUI() {
+    const sumEl = document.getElementById('path-summary');
+    const limited = state.effectiveDuration > state.nominalDuration + 0.02;
+    sumEl.innerHTML = `<span>Arc: ${state.pathLength.toFixed(2)} m</span>` +
+      `<span>${limited ? `v-lim T=${state.effectiveDuration.toFixed(1)}s · ` : ''}Peak: ${state.peakSpeed.toFixed(2)} m/s</span>`;
+    document.getElementById('hud-time').textContent = `${state.simTime.toFixed(2)} / ${state.effectiveDuration.toFixed(2)} s`;
+  }
+
+  function sampleDesiredJoint(t) {
+    const qs = state.waypointsQ;
+    const N = qs.length;
+    if (N === 0) return { q: [...state.q0], qd: [0, 0, 0], qdd: [0, 0, 0] };
+    if (N === 1) return { q: [...qs[0]], qd: [0, 0, 0], qdd: [0, 0, 0] };
+
+    const T = Math.max(0.1, state.effectiveDuration);
+    const tau = clamp(t / T, 0, 1);
+
+    const s = 10 * tau ** 3 - 15 * tau ** 4 + 6 * tau ** 5;
+    const ds = (30 * tau ** 2 - 60 * tau ** 3 + 30 * tau ** 4) / T;
+    const d2s = (60 * tau - 180 * tau ** 2 + 120 * tau ** 3) / (T * T);
+
+    const f = s * (N - 1);
+    const i = Math.min(N - 2, Math.floor(f));
+    const u = f - i;
+
+    const p0 = qs[Math.max(0, i - 1)];
+    const p1 = qs[i];
+    const p2 = qs[i + 1];
+    const p3 = qs[Math.min(N - 1, i + 2)];
+
+    const q = [0, 0, 0], qd = [0, 0, 0], qdd = [0, 0, 0];
+    const scale = N - 1;
+
+    for (let j = 0; j < 3; j++) {
+      const a0 = p1[j];
+      const a1 = 0.5 * (p2[j] - p0[j]);
+      const a2 = p0[j] - 2.5 * p1[j] + 2 * p2[j] - 0.5 * p3[j];
+      const a3 = -0.5 * p0[j] + 1.5 * p1[j] - 1.5 * p2[j] + 0.5 * p3[j];
+
+      const val = a0 + a1 * u + a2 * u * u + a3 * u * u * u;
+      const dv = a1 + 2 * a2 * u + 3 * a3 * u * u;
+      const d2v = 2 * a2 + 6 * a3 * u;
+
+      q[j] = val;
+      qd[j] = dv * scale * ds;
+      qdd[j] = d2v * (scale * ds) ** 2 + dv * scale * d2s;
+    }
+    return { q, qd, qdd };
+  }
+
+  const glCanvas = document.getElementById('gl-canvas');
+  const overlayCanvas = document.getElementById('overlay-canvas');
+  const overlayCtx = overlayCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl2', { antialias: true, alpha: false });
+
+  function isLightTheme() {
+    return document.documentElement.classList.contains('light');
+  }
+
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      }
+    }
+    return o;
+  }
+
+  function mat4Perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    const m = new Float32Array(16);
+    m[0] = f / aspect; m[5] = f; m[10] = (far + near) * nf; m[11] = -1; m[14] = 2 * far * near * nf;
+    return m;
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx*eye[0] + xy*eye[1] + xz*eye[2]),
+      -(yx*eye[0] + yy*eye[1] + yz*eye[2]),
+      -(zx*eye[0] + zy*eye[1] + zz*eye[2]),
+      1
+    ]);
+  }
+
+  function mat4FromSegment(p0, p1, radius) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) return new Float32Array([0,0,0,0, 0,0,0,0, 0,0,0,0, p0[0],p0[1],p0[2],1]);
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    let rx, ry, rz;
+    if (Math.abs(uz) < 0.98) { rx = -uy; ry = ux; rz = 0; }
+    else { rx = 1; ry = 0; rz = 0; }
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    rx /= rl; ry /= rl; rz /= rl;
+    const fx = uy * rz - uz * ry, fy = uz * rx - ux * rz, fz = ux * ry - uy * rx;
+    const mx = 0.5 * (p0[0] + p1[0]), my = 0.5 * (p0[1] + p1[1]), mz = 0.5 * (p0[2] + p1[2]);
+    return new Float32Array([
+      rx * radius, ry * radius, rz * radius, 0,
+      ux * len,    uy * len,    uz * len,    0,
+      fx * radius, fy * radius, fz * radius, 0,
+      mx,          my,          mz,          1
+    ]);
+  }
+
+  function mat4Sphere(center, r) {
+    return new Float32Array([
+      r, 0, 0, 0,
+      0, r, 0, 0,
+      0, 0, r, 0,
+      center[0], center[1], center[2], 1
+    ]);
+  }
+
+  function mat4Oriented(center, axX, axY, axZ, sx, sy, sz) {
+    return new Float32Array([
+      axX[0] * sx, axX[1] * sx, axX[2] * sx, 0,
+      axY[0] * sy, axY[1] * sy, axY[2] * sy, 0,
+      axZ[0] * sz, axZ[1] * sz, axZ[2] * sz, 0,
+      center[0],   center[1],   center[2],   1
+    ]);
+  }
+
+  function mat4SpanOriented(p0, p1, axX, axZ, sx, sz) {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) return new Float32Array([0,0,0,0, 0,0,0,0, 0,0,0,0, p0[0],p0[1],p0[2],1]);
+    const axY = [dx / len, dy / len, dz / len];
+    const mid = [0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2])];
+    return mat4Oriented(mid, axX, axY, axZ, sx, len, sz);
+  }
+
+  function projectPoint(vp, p, w, h) {
+    const x = vp[0]*p[0] + vp[4]*p[1] + vp[8]*p[2] + vp[12];
+    const y = vp[1]*p[0] + vp[5]*p[1] + vp[9]*p[2] + vp[13];
+    const cw = vp[3]*p[0] + vp[7]*p[1] + vp[11]*p[2] + vp[15];
+    if (cw <= 0.01) return null;
+    return [(x / cw * 0.5 + 0.5) * w, (1 - (y / cw * 0.5 + 0.5)) * h];
+  }
+
+  let render3D = () => {};
+
+  if (gl) {
+    const VS_MESH = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    uniform mat4 uVP;
+    uniform mat4 uModel;
+    out vec3 vNorm;
+    out vec3 vWorldPos;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      mat3 nm = transpose(inverse(mat3(uModel)));
+      vNorm = normalize(nm * aNorm);
+      gl_Position = uVP * wp;
+    }`;
+
+    const FS_MESH = `#version 300 es
+    precision highp float;
+    in vec3 vNorm;
+    in vec3 vWorldPos;
+    uniform vec4 uColor;
+    uniform vec3 uCamPos;
+    uniform float uUnlit;
+    out vec4 fragColor;
+    void main() {
+      if (uUnlit > 0.5) {
+        fragColor = uColor;
+        return;
+      }
+      vec3 N = normalize(vNorm);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L1 = normalize(vec3(2.4, -2.2, 4.5));
+      vec3 L2 = normalize(vec3(-2.6, 2.2, 1.6));
+      float diff1 = max(dot(N, L1), 0.0);
+      float diff2 = max(dot(N, L2), 0.0) * 0.36;
+      float hemi = 0.38 + 0.20 * (0.5 + 0.5 * N.z);
+      vec3 H1 = normalize(L1 + V);
+      vec3 H2 = normalize(L2 + V);
+      float spec = pow(max(dot(N, H1), 0.0), 46.0) * 0.28 + pow(max(dot(N, H2), 0.0), 18.0) * 0.08;
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.10;
+      vec3 col = uColor.rgb * (hemi + 0.62 * diff1 + diff2) + vec3(spec + rim);
+      fragColor = vec4(clamp(col, 0.0, 1.0), uColor.a);
+    }`;
+
+    const VS_LINE = `#version 300 es
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uVP;
+    uniform float uPointSize;
+    void main() {
+      gl_Position = uVP * vec4(aPos, 1.0);
+      gl_PointSize = uPointSize;
+    }`;
+
+    const FS_LINE = `#version 300 es
+    precision highp float;
+    uniform vec4 uColor;
+    uniform float uPointMode;
+    out vec4 fragColor;
+    void main() {
+      if (uPointMode > 0.5) {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+      }
+      fragColor = uColor;
+    }`;
+
+    function mkProg(vsSrc, fsSrc) {
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, vsSrc); gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, fsSrc); gl.compileShader(fs);
+      const p = gl.createProgram();
+      gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
+      return p;
+    }
+
+    const progMesh = mkProg(VS_MESH, FS_MESH);
+    const locMesh = {
+      uVP: gl.getUniformLocation(progMesh, 'uVP'),
+      uModel: gl.getUniformLocation(progMesh, 'uModel'),
+      uColor: gl.getUniformLocation(progMesh, 'uColor'),
+      uCamPos: gl.getUniformLocation(progMesh, 'uCamPos'),
+      uUnlit: gl.getUniformLocation(progMesh, 'uUnlit')
+    };
+
+    const progLine = mkProg(VS_LINE, FS_LINE);
+    const locLine = {
+      uVP: gl.getUniformLocation(progLine, 'uVP'),
+      uColor: gl.getUniformLocation(progLine, 'uColor'),
+      uPointSize: gl.getUniformLocation(progLine, 'uPointSize'),
+      uPointMode: gl.getUniformLocation(progLine, 'uPointMode')
+    };
+
+    function createMesh(pos, norm, idx) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const bP = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bP);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+      const bN = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bN);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      const bI = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bI);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return { vao, count: idx.length };
+    }
+
+    function buildCylinder(rTop = 1, rBot = 1, segs = 28) {
+      const pos = [], norm = [], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        pos.push(ca * rTop, 0.5, sa * rTop); norm.push(ca, 0, sa);
+        pos.push(ca * rBot, -0.5, sa * rBot); norm.push(ca, 0, sa);
+      }
+      for (let i = 0; i < segs; i++) {
+        const k = i * 2;
+        idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
+      }
+      const tc = pos.length / 3;
+      pos.push(0, 0.5, 0); norm.push(0, 1, 0);
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pos.push(Math.cos(a) * rTop, 0.5, Math.sin(a) * rTop); norm.push(0, 1, 0);
+      }
+      for (let i = 0; i < segs; i++) idx.push(tc, tc + 1 + i + 1, tc + 1 + i);
+
+      const bc = pos.length / 3;
+      pos.push(0, -0.5, 0); norm.push(0, -1, 0);
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pos.push(Math.cos(a) * rBot, -0.5, Math.sin(a) * rBot); norm.push(0, -1, 0);
+      }
+      for (let i = 0; i < segs; i++) idx.push(bc, bc + 1 + i, bc + 1 + i + 1);
+      return createMesh(pos, norm, idx);
+    }
+
+    function buildSphere(lat = 16, lon = 24) {
+      const pos = [], norm = [], idx = [];
+      for (let y = 0; y <= lat; y++) {
+        const phi = (y / lat) * Math.PI;
+        for (let x = 0; x <= lon; x++) {
+          const th = (x / lon) * Math.PI * 2;
+          const nx = Math.sin(phi) * Math.cos(th), ny = Math.cos(phi), nz = Math.sin(phi) * Math.sin(th);
+          pos.push(nx, ny, nz); norm.push(nx, ny, nz);
+        }
+      }
+      for (let y = 0; y < lat; y++) {
+        for (let x = 0; x < lon; x++) {
+          const a = y * (lon + 1) + x, b = a + lon + 1;
+          idx.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+      return createMesh(pos, norm, idx);
+    }
+
+    function buildChamferBeam(bx = 0.18, bz = 0.18, taperX = 1.0, taperZ = 1.0) {
+      const prof = [
+        [-0.5 + bx, -0.5],
+        [ 0.5 - bx, -0.5],
+        [ 0.5,      -0.5 + bz],
+        [ 0.5,       0.5 - bz],
+        [ 0.5 - bx,  0.5],
+        [-0.5 + bx,  0.5],
+        [-0.5,       0.5 - bz],
+        [-0.5,      -0.5 + bz]
+      ];
+      const pos = [], norm = [], idx = [];
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        const b0 = [prof[i][0], -0.5, prof[i][1]];
+        const b1 = [prof[j][0], -0.5, prof[j][1]];
+        const t0 = [prof[i][0] * taperX, 0.5, prof[i][1] * taperZ];
+        const t1 = [prof[j][0] * taperX, 0.5, prof[j][1] * taperZ];
+        const ex = b1[0] - b0[0], ey = 0, ez = b1[2] - b0[2];
+        const ux = t0[0] - b0[0], uy = 1.0, uz = t0[2] - b0[2];
+        let nx = uy * ez - uz * ey;
+        let ny = uz * ex - ux * ez;
+        let nz = ux * ey - uy * ex;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        const base = pos.length / 3;
+        pos.push(...b0, ...b1, ...t1, ...t0);
+        norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+      const tc = pos.length / 3;
+      pos.push(0, 0.5, 0); norm.push(0, 1, 0);
+      for (let i = 0; i < 8; i++) {
+        pos.push(prof[i][0] * taperX, 0.5, prof[i][1] * taperZ);
+        norm.push(0, 1, 0);
+      }
+      for (let i = 0; i < 8; i++) idx.push(tc, tc + 1 + ((i + 1) % 8), tc + 1 + i);
+
+      const bc = pos.length / 3;
+      pos.push(0, -0.5, 0); norm.push(0, -1, 0);
+      for (let i = 0; i < 8; i++) {
+        pos.push(prof[i][0], -0.5, prof[i][1]);
+        norm.push(0, -1, 0);
+      }
+      for (let i = 0; i < 8; i++) idx.push(bc, bc + 1 + i, bc + 1 + ((i + 1) % 8));
+      return createMesh(pos, norm, idx);
+    }
+
+    const meshCyl = buildCylinder(1, 1, 32);
+    const meshPedestal = buildCylinder(0.80, 1.0, 32);
+    const meshHexBolt = buildCylinder(1, 1, 6);
+    const meshCone = buildCylinder(0.02, 1, 18);
+    const meshSphere = buildSphere(16, 24);
+    const meshBeam = buildChamferBeam(0.16, 0.16, 1.0, 1.0);
+    const meshTaperBeam = buildChamferBeam(0.18, 0.18, 0.78, 0.74);
+    const meshQuad = createMesh(
+      [-0.5,-0.5,0,  0.5,-0.5,0,  0.5,0.5,0, -0.5,0.5,0],
+      [0,0,1, 0,0,1, 0,0,1, 0,0,1],
+      [0,1,2, 0,2,3]
+    );
+
+    const lineVao = gl.createVertexArray();
+    const lineVbo = gl.createBuffer();
+    gl.bindVertexArray(lineVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    function buildPolarFloorVerts(maxReach) {
+      const v = [];
+      const segs = 64;
+      for (const rad of [0.5, 1.0, 1.5, maxReach]) {
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+          v.push(rad * Math.cos(a0), rad * Math.sin(a0), 0, rad * Math.cos(a1), rad * Math.sin(a1), 0);
+        }
+      }
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI;
+        const R = Math.max(1.8, maxReach + 0.15);
+        v.push(-R * Math.cos(a), -R * Math.sin(a), 0, R * Math.cos(a), R * Math.sin(a), 0);
+      }
+      return v;
+    }
+
+    function drawMesh(mesh, model, color, unlit = 0) {
+      gl.uniformMatrix4fv(locMesh.uModel, false, model);
+      gl.uniform4fv(locMesh.uColor, color);
+      gl.uniform1f(locMesh.uUnlit, unlit);
+      gl.bindVertexArray(mesh.vao);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    function drawLineBuffer(verts, mode, color, ptSize = 1) {
+      if (verts.length === 0) return;
+      gl.useProgram(progLine);
+      gl.uniform4fv(locLine.uColor, color);
+      gl.uniform1f(locLine.uPointMode, mode === gl.POINTS ? 1.0 : 0.0);
+      gl.uniform1f(locLine.uPointSize, ptSize);
+      gl.bindVertexArray(lineVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.DYNAMIC_DRAW);
+      gl.drawArrays(mode, 0, verts.length / 3);
+    }
+
+    render3D = function () {
+      const wrap = document.getElementById('viewport-wrap');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = wrap.clientWidth, h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      if (glCanvas.width !== Math.round(w * dpr) || glCanvas.height !== Math.round(h * dpr)) {
+        glCanvas.width = Math.round(w * dpr);
+        glCanvas.height = Math.round(h * dpr);
+        overlayCanvas.width = Math.round(w * dpr);
+        overlayCanvas.height = Math.round(h * dpr);
+      }
+
+      const light = isLightTheme();
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      if (light) gl.clearColor(0.955, 0.965, 0.97, 1.0);
+      else gl.clearColor(0.055, 0.08, 0.095, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+      const { azim, elev, dist, target } = state.cam;
+      const eye = [
+        target[0] + dist * Math.cos(elev) * Math.cos(azim),
+        target[1] + dist * Math.cos(elev) * Math.sin(azim),
+        target[2] + dist * Math.sin(elev)
+      ];
+      const proj = mat4Perspective(42 * DEG, w / h, 0.05, 35.0);
+      const view = mat4LookAt(eye, target, [0, 0, 1]);
+      const vp = mat4Mul(proj, view);
+
+      const polarVerts = buildPolarFloorVerts(state.L[1] + state.L[2]);
+      gl.useProgram(progLine);
+      gl.uniformMatrix4fv(locLine.uVP, false, vp);
+      drawLineBuffer(polarVerts, gl.LINES, light ? [0.08, 0.52, 0.60, 0.18] : [0.110, 0.741, 0.831, 0.15]);
+
+      gl.useProgram(progMesh);
+      gl.uniformMatrix4fv(locMesh.uVP, false, vp);
+      gl.uniform3fv(locMesh.uCamPos, eye);
+
+      const axLen = 0.70;
+      const drawAxis = (dir, col) => {
+        const e1 = [dir[0]*axLen, dir[1]*axLen, dir[2]*axLen];
+        const e2 = [dir[0]*(axLen+0.07), dir[1]*(axLen+0.07), dir[2]*(axLen+0.07)];
+        drawMesh(meshCyl, mat4FromSegment([0,0,0], e1, 0.0065), col);
+        drawMesh(meshCone, mat4FromSegment(e1, e2, 0.019), col);
+      };
+      drawAxis([1, 0, 0], [0.92, 0.25, 0.25, 1]);
+      drawAxis([0, 1, 0], [0.16, 0.75, 0.42, 1]);
+      drawAxis([0, 0, 1], [0.22, 0.55, 0.96, 1]);
+
+      // ==================== INDUSTRIAL 3-DOF ARTICULATED ROBOTIC ARM ====================
+      const fk = forwardKinematics(state.q);
+      const [q1, q2, q3] = state.q;
+      const [L1, L2, L3] = state.L;
+      const c1 = Math.cos(q1), s1 = Math.sin(q1);
+      const c2 = Math.cos(q2), s2 = Math.sin(q2);
+      const c23 = Math.cos(q2 + q3), s23 = Math.sin(q2 + q3);
+
+      const fwd = [c1, s1, 0];
+      const lat = [-s1, c1, 0];
+      const upZ = [0, 0, 1];
+      const u2 = [c2 * c1, c2 * s1, s2];
+      const n2 = [-s2 * c1, -s2 * s1, c2];
+      const u3 = [c23 * c1, c23 * s1, s23];
+      const n3 = [-s23 * c1, -s23 * s1, c23];
+
+      const colBaseCyan     = [0.110, 0.741, 0.831, 1.0]; // #1CBDD4 main highlight base
+      const colBaseCyanDark = [0.075, 0.555, 0.630, 1.0]; // Machined #1CBDD4 base skirt
+      const colFlangeSteel  = [0.15, 0.18, 0.22, 1.0];    // Heavy forged base plate & slewing seal
+      const colServoDark    = [0.18, 0.21, 0.26, 1.0];    // AC servo canisters & harmonic reducers
+      const colWebGraphite  = [0.24, 0.28, 0.34, 1.0];    // Recessed casting channels & cable dress
+      const colCastAlloy    = [0.81, 0.84, 0.88, 1.0];    // Industrial powder-coated satin alloy links
+      const colMachinedMid  = [0.62, 0.67, 0.73, 1.0];    // Precision bearing caps, ISO flange & bolts
+      const colChrome       = [0.89, 0.92, 0.96, 1.0];    // Ground balancer piston rod & gripper jaws
+
+      // 1. STATIONARY BOLTED FLOOR FLANGE & #1CBDD4 INDUSTRIAL CAST BASE
+      const zFlange = Math.min(0.030, 0.14 * L1);
+      const zBaseTop = Math.max(zFlange + 0.06, Math.min(0.46 * L1, 0.34));
+      drawMesh(meshCyl, mat4FromSegment([0, 0, 0], [0, 0, zFlange], 0.235), colFlangeSteel);
+      for (let b = 0; b < 8; b++) {
+        const ang = (b / 8) * Math.PI * 2 + Math.PI / 8;
+        const bx = 0.200 * Math.cos(ang), by = 0.200 * Math.sin(ang);
+        drawMesh(meshHexBolt, mat4FromSegment([bx, by, zFlange], [bx, by, zFlange + 0.012], 0.013), colMachinedMid);
+      }
+
+      const zSkirt = zFlange + 0.26 * (zBaseTop - zFlange);
+      drawMesh(meshCyl, mat4FromSegment([0, 0, zFlange], [0, 0, zSkirt], 0.192), colBaseCyanDark);
+      drawMesh(meshPedestal, mat4FromSegment([0, 0, zSkirt - 0.005], [0, 0, zBaseTop], 0.184), colBaseCyan);
+      for (let r = 0; r < 4; r++) {
+        const ang = (r / 4) * Math.PI * 2 + Math.PI / 4;
+        const rx = Math.cos(ang), ry = Math.sin(ang);
+        const rTan = [-ry, rx, 0];
+        const pRib0 = [0.158 * rx, 0.158 * ry, zFlange + 0.006];
+        const pRib1 = [0.132 * rx, 0.132 * ry, zBaseTop - 0.012];
+        drawMesh(meshTaperBeam, mat4SpanOriented(pRib0, pRib1, rTan, [rx, ry, 0], 0.032, 0.048), colBaseCyan);
+      }
+      const zBox = 0.5 * (zFlange + zBaseTop);
+      const hBox = Math.max(0.045, 0.52 * (zBaseTop - zFlange));
+      drawMesh(meshBeam, mat4Oriented([-0.185, 0, zBox], [0, 1, 0], upZ, [1, 0, 0], 0.105, hBox, 0.065), colFlangeSteel);
+      drawMesh(meshBeam, mat4Oriented([-0.219, 0, zBox], [0, 1, 0], upZ, [1, 0, 0], 0.082, hBox * 0.72, 0.008), colBaseCyan);
+
+      const zSlewTop = zBaseTop + Math.min(0.022, 0.08 * L1);
+      drawMesh(meshCyl, mat4FromSegment([0, 0, zBaseTop], [0, 0, zSlewTop], 0.154), colFlangeSteel);
+
+      // 2. ROTATING WAIST TURRET, COUNTERBALANCE BLOCK & TWIN SHOULDER CLEVIS (rotates with q1)
+      const turretH = Math.max(0.04, L1 - zSlewTop);
+      const zDeckTop = zSlewTop + Math.min(0.038, 0.28 * turretH);
+      drawMesh(meshCyl, mat4FromSegment([0, 0, zSlewTop], [0, 0, zDeckTop], 0.148), colCastAlloy);
+      drawMesh(meshCyl, mat4FromSegment([0, 0, zDeckTop], [0, 0, zDeckTop + 0.010], 0.150), colBaseCyan);
+
+      const zRearMid = zDeckTop + 0.34 * Math.max(0.06, L1 - zDeckTop);
+      const hRear = Math.min(0.16, Math.max(0.06, 0.52 * (L1 - zDeckTop)));
+      const pRear = [-0.095 * fwd[0], -0.095 * fwd[1], zRearMid];
+      drawMesh(meshBeam, mat4Oriented(pRear, lat, upZ, fwd, 0.152, hRear, 0.130), colServoDark);
+      const pRearCap = [-0.162 * fwd[0], -0.162 * fwd[1], zRearMid];
+      drawMesh(meshBeam, mat4Oriented(pRearCap, lat, upZ, fwd, 0.120, hRear * 0.68, 0.010), colBaseCyan);
+
+      const zYokeBot = zDeckTop + 0.005;
+      if (L1 - zYokeBot > 0.18) {
+        const zColTop = L1 - 0.10;
+        drawMesh(meshTaperBeam, mat4SpanOriented([0, 0, zYokeBot], [0, 0, zColTop], lat, fwd, 0.150, 0.148), colCastAlloy);
+        drawMesh(meshTaperBeam, mat4SpanOriented([0, 0, zYokeBot + 0.02], [0, 0, zColTop - 0.01], lat, fwd, 0.156, 0.072), colWebGraphite);
+      }
+      for (const sgn of [-1, 1]) {
+        const yOff = sgn * 0.056;
+        const pC0 = [yOff * lat[0], yOff * lat[1], Math.max(zYokeBot, L1 - Math.min(0.28, 0.75 * turretH))];
+        const pC1 = [yOff * lat[0] + 0.018 * fwd[0], yOff * lat[1] + 0.018 * fwd[1], L1 + 0.012];
+        drawMesh(meshBeam, mat4SpanOriented(pC0, pC1, lat, fwd, 0.036, 0.132), colCastAlloy);
+      }
+
+      // 3. SHOULDER JOINT REDUCER, AC SERVO CANISTER & TELESCOPING BALANCER CYLINDER (J2 at p1)
+      const shA = [fk.p1[0] - 0.080 * lat[0], fk.p1[1] - 0.080 * lat[1], fk.p1[2]];
+      const shB = [fk.p1[0] + 0.080 * lat[0], fk.p1[1] + 0.080 * lat[1], fk.p1[2]];
+      drawMesh(meshCyl, mat4FromSegment(shA, shB, 0.068), colServoDark);
+
+      const j2Mot0 = [fk.p1[0] + 0.080 * lat[0], fk.p1[1] + 0.080 * lat[1], fk.p1[2]];
+      const j2Mot1 = [fk.p1[0] + 0.168 * lat[0], fk.p1[1] + 0.168 * lat[1], fk.p1[2]];
+      const j2Mot2 = [fk.p1[0] + 0.180 * lat[0], fk.p1[1] + 0.180 * lat[1], fk.p1[2]];
+      drawMesh(meshCyl, mat4FromSegment(j2Mot0, j2Mot1, 0.047), colServoDark);
+      drawMesh(meshCyl, mat4FromSegment(j2Mot1, j2Mot2, 0.048), colBaseCyan);
+
+      const j2Cap1 = [fk.p1[0] - 0.092 * lat[0], fk.p1[1] - 0.092 * lat[1], fk.p1[2]];
+      const j2Cap2 = [fk.p1[0] - 0.096 * lat[0], fk.p1[1] - 0.096 * lat[1], fk.p1[2]];
+      drawMesh(meshCyl, mat4FromSegment(shA, j2Cap1, 0.055), colMachinedMid);
+      drawMesh(meshCyl, mat4FromSegment(j2Cap1, j2Cap2, 0.032), colBaseCyan);
+
+      const rBal = 0.095;
+      const pBalA = [-rBal * fwd[0], -rBal * fwd[1], zDeckTop + 0.25 * Math.max(0.05, L1 - zDeckTop)];
+      const dLug = Math.min(0.22, 0.28 * L2);
+      const pBalB = [
+        fk.p1[0] + dLug * u2[0] - 0.058 * n2[0],
+        fk.p1[1] + dLug * u2[1] - 0.058 * n2[1],
+        fk.p1[2] + dLug * u2[2] - 0.058 * n2[2]
+      ];
+      const balMid = [
+        pBalA[0] + 0.62 * (pBalB[0] - pBalA[0]),
+        pBalA[1] + 0.62 * (pBalB[1] - pBalA[1]),
+        pBalA[2] + 0.62 * (pBalB[2] - pBalA[2])
+      ];
+      const balCollar = [
+        pBalA[0] + 0.66 * (pBalB[0] - pBalA[0]),
+        pBalA[1] + 0.66 * (pBalB[1] - pBalA[1]),
+        pBalA[2] + 0.66 * (pBalB[2] - pBalA[2])
+      ];
+      drawMesh(meshCyl, mat4FromSegment(pBalA, balMid, 0.025), colServoDark);
+      drawMesh(meshCyl, mat4FromSegment(balMid, balCollar, 0.026), colBaseCyan);
+      drawMesh(meshCyl, mat4FromSegment(pBalA, pBalB, 0.013), colChrome);
+
+      // 4. CAST TWIN-SPAR UPPER ARM BOOM (L2: p1 -> p2)
+      for (const sgn of [-1, 1]) {
+        const spOff = sgn * 0.036;
+        const pS0 = [fk.p1[0] + spOff * lat[0], fk.p1[1] + spOff * lat[1], fk.p1[2]];
+        const pS1 = [fk.p2[0] + spOff * lat[0], fk.p2[1] + spOff * lat[1], fk.p2[2]];
+        drawMesh(meshTaperBeam, mat4SpanOriented(pS0, pS1, lat, n2, 0.026, 0.112), colCastAlloy);
+      }
+      drawMesh(meshTaperBeam, mat4SpanOriented(fk.p1, fk.p2, lat, n2, 0.048, 0.068), colWebGraphite);
+      const pStripe0 = [fk.p1[0] + 0.22 * L2 * u2[0], fk.p1[1] + 0.22 * L2 * u2[1], fk.p1[2] + 0.22 * L2 * u2[2]];
+      const pStripe1 = [fk.p1[0] + 0.62 * L2 * u2[0], fk.p1[1] + 0.62 * L2 * u2[1], fk.p1[2] + 0.62 * L2 * u2[2]];
+      drawMesh(meshBeam, mat4SpanOriented(pStripe0, pStripe1, lat, n2, 0.101, 0.016), colBaseCyan);
+
+      drawMesh(meshCyl, mat4FromSegment(
+        [fk.p1[0] - 0.050 * lat[0], fk.p1[1] - 0.050 * lat[1], fk.p1[2]],
+        [fk.p1[0] + 0.050 * lat[0], fk.p1[1] + 0.050 * lat[1], fk.p1[2]],
+        0.062
+      ), colCastAlloy);
+      drawMesh(meshCyl, mat4FromSegment(
+        [fk.p2[0] - 0.050 * lat[0], fk.p2[1] - 0.050 * lat[1], fk.p2[2]],
+        [fk.p2[0] + 0.050 * lat[0], fk.p2[1] + 0.050 * lat[1], fk.p2[2]],
+        0.054
+      ), colCastAlloy);
+
+      const pCond0 = [fk.p1[0] + 0.14 * L2 * u2[0] + 0.058 * n2[0], fk.p1[1] + 0.14 * L2 * u2[1] + 0.058 * n2[1], fk.p1[2] + 0.14 * L2 * u2[2] + 0.058 * n2[2]];
+      const pCond1 = [fk.p1[0] + 0.84 * L2 * u2[0] + 0.048 * n2[0], fk.p1[1] + 0.84 * L2 * u2[1] + 0.048 * n2[1], fk.p1[2] + 0.84 * L2 * u2[2] + 0.048 * n2[2]];
+      drawMesh(meshCyl, mat4FromSegment(pCond0, pCond1, 0.011), colFlangeSteel);
+
+      // 5. ELBOW JOINT REDUCER, J3 SERVO CANISTER & REAR OVERHUNG DRIVE HOUSING (J3 at p2)
+      const elA = [fk.p2[0] - 0.066 * lat[0], fk.p2[1] - 0.066 * lat[1], fk.p2[2]];
+      const elB = [fk.p2[0] + 0.066 * lat[0], fk.p2[1] + 0.066 * lat[1], fk.p2[2]];
+      drawMesh(meshCyl, mat4FromSegment(elA, elB, 0.056), colServoDark);
+
+      const j3Mot1 = [fk.p2[0] - 0.136 * lat[0], fk.p2[1] - 0.136 * lat[1], fk.p2[2]];
+      const j3Mot2 = [fk.p2[0] - 0.147 * lat[0], fk.p2[1] - 0.147 * lat[1], fk.p2[2]];
+      drawMesh(meshCyl, mat4FromSegment(elA, j3Mot1, 0.039), colServoDark);
+      drawMesh(meshCyl, mat4FromSegment(j3Mot1, j3Mot2, 0.040), colBaseCyan);
+
+      const j3Cap1 = [fk.p2[0] + 0.077 * lat[0], fk.p2[1] + 0.077 * lat[1], fk.p2[2]];
+      const j3Cap2 = [fk.p2[0] + 0.081 * lat[0], fk.p2[1] + 0.081 * lat[1], fk.p2[2]];
+      drawMesh(meshCyl, mat4FromSegment(elB, j3Cap1, 0.046), colMachinedMid);
+      drawMesh(meshCyl, mat4FromSegment(j3Cap1, j3Cap2, 0.026), colBaseCyan);
+
+      const rearOver = Math.min(0.135, 0.24 * L3);
+      const pElRear1 = [fk.p2[0] - 0.65 * rearOver * u3[0], fk.p2[1] - 0.65 * rearOver * u3[1], fk.p2[2] - 0.65 * rearOver * u3[2]];
+      const pElRear2 = [fk.p2[0] - rearOver * u3[0], fk.p2[1] - rearOver * u3[1], fk.p2[2] - rearOver * u3[2]];
+      const pElRear3 = [fk.p2[0] - (rearOver + 0.012) * u3[0], fk.p2[1] - (rearOver + 0.012) * u3[1], fk.p2[2] - (rearOver + 0.012) * u3[2]];
+      drawMesh(meshBeam, mat4SpanOriented(fk.p2, pElRear1, lat, n3, 0.088, 0.092), colCastAlloy);
+      drawMesh(meshCyl, mat4FromSegment(pElRear1, pElRear2, 0.038), colServoDark);
+      drawMesh(meshCyl, mat4FromSegment(pElRear2, pElRear3, 0.039), colBaseCyan);
+
+      // 6. TAPERED FOREARM BOOM, ISO WRIST FLANGE & PARALLEL-JAW GRIPPER AT EXACT TCP (L3: p2 -> p3)
+      const toolLen = Math.min(0.135, 0.26 * L3);
+      const ptAlong3 = (d) => [fk.p2[0] + d * u3[0], fk.p2[1] + d * u3[1], fk.p2[2] + d * u3[2]];
+      const armLen3 = Math.max(0.05, L3 - toolLen);
+      const pWrist0 = ptAlong3(armLen3);
+
+      drawMesh(meshTaperBeam, mat4SpanOriented(fk.p2, pWrist0, lat, n3, 0.076, 0.086), colCastAlloy);
+      drawMesh(meshBeam, mat4SpanOriented(ptAlong3(0.46 * armLen3), ptAlong3(0.56 * armLen3), lat, n3, 0.074, 0.082), colWebGraphite);
+
+      const pFlange0 = ptAlong3(armLen3 + 0.34 * toolLen);
+      const pFlange1 = ptAlong3(armLen3 + 0.46 * toolLen);
+      const pGrip0   = ptAlong3(armLen3 + 0.52 * toolLen);
+      const pGrip1   = ptAlong3(armLen3 + 0.76 * toolLen);
+      drawMesh(meshCyl, mat4FromSegment(pWrist0, pFlange0, 0.033), colServoDark);
+      drawMesh(meshCyl, mat4FromSegment(pFlange0, pFlange1, 0.036), colMachinedMid);
+      drawMesh(meshCyl, mat4FromSegment(pFlange1, pGrip0, 0.034), colBaseCyan);
+
+      drawMesh(meshBeam, mat4SpanOriented(pGrip0, pGrip1, lat, n3, 0.074, 0.040), colFlangeSteel);
+      for (const sgn of [-1, 1]) {
+        const jOff = sgn * 0.019;
+        const pJaw0 = [pGrip1[0] + jOff * lat[0], pGrip1[1] + jOff * lat[1], pGrip1[2]];
+        const pJaw1 = [fk.p3[0]  + jOff * lat[0], fk.p3[1]  + jOff * lat[1], fk.p3[2]];
+        drawMesh(meshTaperBeam, mat4SpanOriented(pJaw0, pJaw1, lat, n3, 0.009, 0.020), colChrome);
+      }
+      drawMesh(meshSphere, mat4Sphere(fk.p3, 0.015), colBaseCyan);
+
+      if (state.waypointsQ.length >= 2) {
+        const desNow = sampleDesiredJoint(state.simTime);
+        const pdNow = forwardKinematics(desNow.q).p3;
+        drawMesh(meshSphere, mat4Sphere(pdNow, 0.025), [0.95, 0.24, 0.28, 0.90], 1);
+      }
+
+      let impactLabel3D = null;
+      const impNow = computeImpactPulse(state.q, state.simTime);
+      if (impNow.mag > 0.2) {
+        const shaftLen = clamp(0.14 + 0.0028 * impNow.mag, 0.15, 0.60);
+        const headLen = 0.09;
+        const pStart = impNow.pApp;
+        const pShaftEnd = [
+          pStart[0] + impNow.unit[0] * shaftLen,
+          pStart[1] + impNow.unit[1] * shaftLen,
+          pStart[2] + impNow.unit[2] * shaftLen
+        ];
+        const pTip = [
+          pShaftEnd[0] + impNow.unit[0] * headLen,
+          pShaftEnd[1] + impNow.unit[1] * headLen,
+          pShaftEnd[2] + impNow.unit[2] * headLen
+        ];
+        const fCol = [0.95, 0.15, 0.36, 1.0];
+        drawMesh(meshSphere, mat4Sphere(pStart, 0.032), fCol, 1);
+        drawMesh(meshCyl, mat4FromSegment(pStart, pShaftEnd, 0.015), fCol);
+        drawMesh(meshCone, mat4FromSegment(pShaftEnd, pTip, 0.038), fCol);
+        impactLabel3D = [
+          pTip[0] + impNow.unit[0] * 0.08,
+          pTip[1] + impNow.unit[1] * 0.08,
+          pTip[2] + impNow.unit[2] * 0.08
+        ];
+      }
+
+      const wp = state.waypoints3D;
+      if (wp.length >= 2) {
+        const dashVerts = [];
+        const ptVerts = [];
+        for (let i = 0; i < wp.length; i++) ptVerts.push(wp[i][0], wp[i][1], wp[i][2]);
+        const dash = 0.025, gap = 0.018;
+        let acc = 0, on = true;
+        for (let i = 0; i < wp.length - 1; i++) {
+          const a = wp[i], b = wp[i + 1];
+          const seg = Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+          if (seg < 1e-6) continue;
+          let s0 = 0;
+          while (s0 < seg) {
+            const rem = (on ? dash : gap) - acc;
+            const ds = Math.min(rem, seg - s0);
+            const s1 = s0 + ds;
+            if (on && ds > 1e-4) {
+              const f0 = s0 / seg, f1 = s1 / seg;
+              dashVerts.push(
+                a[0]+(b[0]-a[0])*f0, a[1]+(b[1]-a[1])*f0, a[2]+(b[2]-a[2])*f0,
+                a[0]+(b[0]-a[0])*f1, a[1]+(b[1]-a[1])*f1, a[2]+(b[2]-a[2])*f1
+              );
+            }
+            acc += ds;
+            if (acc >= (on ? dash : gap) - 1e-6) { acc = 0; on = !on; }
+            s0 = s1;
+          }
+        }
+        gl.useProgram(progLine);
+        gl.uniformMatrix4fv(locLine.uVP, false, vp);
+        drawLineBuffer(dashVerts, gl.LINES, [0.95, 0.24, 0.28, 0.95]);
+        drawLineBuffer(ptVerts, gl.POINTS, [0.95, 0.24, 0.28, 0.95], wp.length > 150 ? 3.5 * dpr : 5.5 * dpr);
+      }
+
+      const tr = state.actualTrail;
+      if (tr.length >= 2) {
+        gl.useProgram(progMesh);
+        gl.uniformMatrix4fv(locMesh.uVP, false, vp);
+        for (let i = 0; i < tr.length - 1; i++) {
+          drawMesh(meshCyl, mat4FromSegment(tr[i], tr[i + 1], 0.008), [0.110, 0.741, 0.831, 1.0], 1);
+        }
+      }
+
+      if (state.showGuide) {
+        const [cx, cy, cz] = state.center;
+        const S = state.span;
+        if (state.trajMode === 'flat') {
+          const { ex, ey, ez } = getPlaneAxes();
+          const hS = 0.5 * S;
+          const c0 = [cx - hS*ex[0] - hS*ey[0], cy - hS*ex[1] - hS*ey[1], cz - hS*ex[2] - hS*ey[2]];
+          const c1 = [cx + hS*ex[0] - hS*ey[0], cy + hS*ex[1] - hS*ey[1], cz + hS*ex[2] - hS*ey[2]];
+          const c2 = [cx + hS*ex[0] + hS*ey[0], cy + hS*ex[1] + hS*ey[1], cz + hS*ex[2] + hS*ey[2]];
+          const c3 = [cx - hS*ex[0] + hS*ey[0], cy - hS*ex[1] + hS*ey[1], cz - hS*ex[2] + hS*ey[2]];
+          gl.useProgram(progLine);
+          gl.uniformMatrix4fv(locLine.uVP, false, vp);
+          drawLineBuffer([...c0,...c1, ...c1,...c2, ...c2,...c3, ...c3,...c0], gl.LINES, [0.110, 0.741, 0.831, 0.48]);
+
+          gl.depthMask(false);
+          gl.useProgram(progMesh);
+          gl.uniformMatrix4fv(locMesh.uVP, false, vp);
+          const mPlane = new Float32Array([
+            ex[0]*S, ex[1]*S, ex[2]*S, 0,
+            ey[0]*S, ey[1]*S, ey[2]*S, 0,
+            ez[0],   ez[1],   ez[2],   0,
+            cx,      cy,      cz,      1
+          ]);
+          drawMesh(meshQuad, mPlane, [0.110, 0.741, 0.831, 0.08], 1);
+          gl.depthMask(true);
+        } else {
+          const R = 0.45 * S, hZ = 0.5 * state.zSpan;
+          const wire = [];
+          const segs = 32;
+          for (const zOff of [-hZ, hZ]) {
+            for (let i = 0; i < segs; i++) {
+              const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+              wire.push(cx + R*Math.cos(a0), cy + R*Math.sin(a0), cz + zOff);
+              wire.push(cx + R*Math.cos(a1), cy + R*Math.sin(a1), cz + zOff);
+            }
+          }
+          gl.useProgram(progLine);
+          gl.uniformMatrix4fv(locLine.uVP, false, vp);
+          drawLineBuffer(wire, gl.LINES, [0.110, 0.741, 0.831, 0.32]);
+        }
+      }
+
+      overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      overlayCtx.clearRect(0, 0, w, h);
+      overlayCtx.font = '700 13px ui-monospace, monospace';
+      overlayCtx.textAlign = 'center';
+      overlayCtx.textBaseline = 'middle';
+      const labels = [
+        { p: [axLen + 0.15, 0, 0], txt: '+X', col: '#ef4444' },
+        { p: [0, axLen + 0.15, 0], txt: '+Y', col: '#10b981' },
+        { p: [0, 0, axLen + 0.15], txt: '+Z', col: '#3b82f6' }
+      ];
+      if (impactLabel3D) {
+        labels.push({ p: impactLabel3D, txt: `⚡ ${impNow.mag.toFixed(0)}N`, col: '#f43f5e' });
+      }
+      for (const lb of labels) {
+        const sp = projectPoint(vp, lb.p, w, h);
+        if (sp) {
+          overlayCtx.fillStyle = lb.col;
+          overlayCtx.fillText(lb.txt, sp[0], sp[1]);
+        }
+      }
+    };
+  }
+
+  function setupChartCanvas(id) {
+    const canvas = document.getElementById(id);
+    const parent = canvas.parentElement;
+    if (!parent) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = parent.clientWidth, h = parent.clientHeight;
+    if (w === 0 || h === 0) return null;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function drawImpactWindowBand(ctx, xMap, padT, ch, T) {
+    if (!state.impact.enabled) return;
+    const t0 = state.impact.startTime;
+    const t1 = t0 + state.impact.pulseDur;
+    if (t0 >= T) return;
+    const x0 = xMap(t0);
+    const x1 = xMap(Math.min(T, t1));
+    const bw = Math.max(3, x1 - x0);
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.14)';
+    ctx.fillRect(x0, padT, bw, ch);
+    ctx.strokeStyle = 'rgba(225, 29, 72, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x0, padT); ctx.lineTo(x0, padT + ch);
+    ctx.moveTo(x0 + bw, padT); ctx.lineTo(x0 + bw, padT + ch);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawHighResAxes(ctx, w, h, yMin, yMax, T, fmtY, yDivs = 8, rightAxis = null) {
+    const light = isLightTheme();
+    const padL = 56, padR = rightAxis ? 54 : 18, padT = 10, padB = 27;
+    const cw = Math.max(10, w - padL - padR);
+    const ch = Math.max(10, h - padT - padB);
+
+    const xMap = (t) => padL + clamp(t / T, 0, 1) * cw;
+    const yMap = (v) => padT + ch * (1 - clamp((v - yMin) / (yMax - yMin || 1), 0, 1));
+
+    drawImpactWindowBand(ctx, xMap, padT, ch, T);
+
+    const xDivs = cw >= 430 ? 12 : (cw >= 340 ? 10 : (cw >= 260 ? 8 : 6));
+    const stepT = T / xDivs;
+    const xDec = (stepT < 0.1 || Math.abs(stepT * 10 - Math.round(stepT * 10)) > 0.025) ? 2 : 1;
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.048)' : 'rgba(255,255,255,0.048)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < xDivs; i++) {
+      const xm = padL + cw * ((i + 0.5) / xDivs);
+      ctx.moveTo(xm, padT);
+      ctx.lineTo(xm, padT + ch);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.24)' : 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    for (let i = 0; i < xDivs; i++) {
+      const xm = padL + cw * ((i + 0.5) / xDivs);
+      ctx.moveTo(xm, padT + ch);
+      ctx.lineTo(xm, padT + ch + 3.5);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.105)' : 'rgba(255,255,255,0.105)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= xDivs; i++) {
+      const x = padL + cw * (i / xDivs);
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + ch);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.095)' : 'rgba(255,255,255,0.095)';
+    ctx.lineWidth = 1;
+    ctx.font = '600 11.5px ui-monospace, monospace';
+    ctx.textBaseline = 'middle';
+
+    for (let i = 0; i <= yDivs; i++) {
+      const f = i / yDivs;
+      const y = padT + ch * (1 - f);
+      const val = yMin + f * (yMax - yMin);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + cw, y); ctx.stroke();
+
+      ctx.fillStyle = rightAxis ? rightAxis.leftColor : (light ? '#334155' : '#cbd5e1');
+      ctx.textAlign = 'right';
+      ctx.fillText(fmtY(val), padL - 6, y);
+
+      if (rightAxis) {
+        const rVal = rightAxis.min + f * (rightAxis.max - rightAxis.min);
+        ctx.fillStyle = rightAxis.color;
+        ctx.textAlign = 'left';
+        ctx.fillText(rightAxis.fmt(rVal), padL + cw + 6, y);
+      }
+    }
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.26)' : 'rgba(255,255,255,0.24)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT + ch);
+    ctx.lineTo(padL + cw, padT + ch);
+    ctx.stroke();
+
+    if (yMin < 0 && yMax > 0) {
+      const y0 = yMap(0);
+      ctx.strokeStyle = light ? 'rgba(15,23,42,0.28)' : 'rgba(255,255,255,0.26)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + cw, y0); ctx.stroke();
+    }
+
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.38)' : 'rgba(255,255,255,0.36)';
+    ctx.lineWidth = 1.2;
+    ctx.fillStyle = light ? '#475569' : '#94a3b8';
+    ctx.font = '600 10.5px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let i = 0; i <= xDivs; i++) {
+      const f = i / xDivs;
+      const x = padL + cw * f;
+      ctx.beginPath();
+      ctx.moveTo(x, padT + ch);
+      ctx.lineTo(x, padT + ch + 5.5);
+      ctx.stroke();
+      ctx.fillText(`${(T * f).toFixed(xDec)}s`, x, padT + ch + 7);
+    }
+
+    return { xMap, yMap, padL, padT, cw, ch };
+  }
+
+  function drawTrajectoryChart() {
+    const c = setupChartCanvas('chart-traj');
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const T = Math.max(0.1, state.effectiveDuration);
+    const prev = state.desiredPreview;
+    const hist = state.telemetry;
+    const axesToPlot = state.trajAxisFilter === 'all' ? [0, 1, 2] : [state.trajAxisFilter];
+
+    let yMin = Infinity, yMax = -Infinity;
+    for (const s of prev) {
+      for (const k of axesToPlot) { yMin = Math.min(yMin, s.p[k]); yMax = Math.max(yMax, s.p[k]); }
+    }
+    for (const s of hist) {
+      for (const k of axesToPlot) { yMin = Math.min(yMin, s.p[k]); yMax = Math.max(yMax, s.p[k]); }
+    }
+    if (!Number.isFinite(yMin)) { yMin = -0.5; yMax = 1.0; }
+
+    const rawSpan = Math.max(0.02, yMax - yMin);
+    const pad = 0.06 * rawSpan;
+    yMin -= pad;
+    yMax += pad;
+    const dec = (yMax - yMin) < 0.35 ? 3 : 2;
+
+    const { xMap, yMap } = drawHighResAxes(ctx, w, h, yMin, yMax, T, v => v.toFixed(dec), 8);
+    const cols = ['#ef4444', '#10b981', '#3b82f6'];
+
+    if (prev.length >= 2) {
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.8;
+      for (const k of axesToPlot) {
+        ctx.strokeStyle = cols[k];
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        prev.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s.p[k]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1.0;
+    }
+
+    if (hist.length >= 2) {
+      ctx.lineWidth = 2.6;
+      for (const k of axesToPlot) {
+        ctx.strokeStyle = cols[k];
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s.p[k]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawErrorChart() {
+    const c = setupChartCanvas('chart-err');
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const T = Math.max(0.1, state.effectiveDuration);
+    const hist = state.telemetry;
+
+    let yMax = 5;
+    for (const s of hist) if (s.errMm > yMax) yMax = s.errMm;
+    yMax *= 1.08;
+    const dec = yMax < 25 ? 1 : 0;
+
+    const { xMap, yMap, padL, padT, ch } = drawHighResAxes(ctx, w, h, 0, yMax, T, v => v.toFixed(dec), 8);
+    if (hist.length >= 2) {
+      ctx.beginPath();
+      hist.forEach((s, idx) => {
+        const x = xMap(s.t), y = yMap(s.errMm);
+        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#1CBDD4';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.lineTo(xMap(hist[hist.length - 1].t), padT + ch);
+      ctx.lineTo(padL, padT + ch);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(28, 189, 212, 0.18)';
+      ctx.fill();
+    }
+  }
+
+  function drawTorqueChart() {
+    const c = setupChartCanvas('chart-torque');
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const T = Math.max(0.1, state.effectiveDuration);
+    const hist = state.telemetry;
+
+    let absMax = 15;
+    for (const s of hist) {
+      absMax = Math.max(absMax, Math.abs(s.tau[0]), Math.abs(s.tau[1]), Math.abs(s.tau[2]));
+    }
+    absMax = Math.min(state.tauMax * 1.08, absMax * 1.10);
+
+    const { xMap, yMap, padL, cw } = drawHighResAxes(ctx, w, h, -absMax, absMax, T, v => v.toFixed(1), 8);
+
+    if (state.tauMax <= absMax) {
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = 'rgba(239,68,68,0.45)';
+      ctx.lineWidth = 1.2;
+      for (const sgn of [-1, 1]) {
+        const ys = yMap(sgn * state.tauMax);
+        ctx.beginPath(); ctx.moveTo(padL, ys); ctx.lineTo(padL + cw, ys); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    if (hist.length >= 2) {
+      const cols = ['#ef4444', '#10b981', '#3b82f6'];
+      ctx.lineWidth = 2.3;
+      for (let k = 0; k < 3; k++) {
+        ctx.strokeStyle = cols[k];
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s.tau[k]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawEnergyChart() {
+    const c = setupChartCanvas('chart-energy');
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const T = Math.max(0.1, state.effectiveDuration);
+    const hist = state.telemetry;
+    const dyn0 = computeDynamics(state.q, state.qd);
+    const mode = state.energyFilter;
+
+    if (mode === 'all') {
+      let ueMin = dyn0.U - 1.0, ueMax = dyn0.E + 1.0;
+      let kMax = Math.max(0.5, dyn0.K * 1.2);
+
+      if (hist.length > 0) {
+        ueMin = Infinity; ueMax = -Infinity; kMax = 0.2;
+        for (const s of hist) {
+          ueMin = Math.min(ueMin, s.U, s.E);
+          ueMax = Math.max(ueMax, s.U, s.E);
+          kMax = Math.max(kMax, s.K);
+        }
+        const ueSpan = Math.max(0.5, ueMax - ueMin);
+        ueMin -= 0.08 * ueSpan;
+        ueMax += 0.08 * ueSpan;
+        kMax *= 1.12;
+      }
+
+      const ueDec = (ueMax - ueMin) < 4.0 ? 2 : 1;
+      const kDec = kMax < 4.0 ? 2 : 1;
+      const light = isLightTheme();
+
+      const { xMap, yMap, padT, ch } = drawHighResAxes(
+        ctx, w, h, ueMin, ueMax, T,
+        v => v.toFixed(ueDec),
+        8,
+        {
+          min: 0,
+          max: kMax,
+          fmt: v => v.toFixed(kDec),
+          color: light ? '#059669' : '#34d399',
+          leftColor: light ? '#b45309' : '#fcd34d'
+        }
+      );
+
+      if (hist.length >= 2) {
+        const yMapK = (kv) => padT + ch * (1 - clamp(kv / (kMax || 1), 0, 1));
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s.U);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = '#8b5cf6';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s.E);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMapK(s.K);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    } else {
+      const colMap = { K: '#10b981', U: '#f59e0b', E: '#8b5cf6' };
+      let vMin = mode === 'K' ? 0 : dyn0[mode] - 0.5;
+      let vMax = mode === 'K' ? Math.max(0.5, dyn0.K) : dyn0[mode] + 0.5;
+
+      if (hist.length > 0) {
+        vMin = mode === 'K' ? 0 : Infinity;
+        vMax = mode === 'K' ? 0.1 : -Infinity;
+        for (const s of hist) {
+          if (mode !== 'K') vMin = Math.min(vMin, s[mode]);
+          vMax = Math.max(vMax, s[mode]);
+        }
+        const sp = Math.max(0.2, vMax - vMin);
+        if (mode !== 'K') vMin -= 0.08 * sp;
+        vMax += 0.08 * sp;
+      }
+
+      const dec = (vMax - vMin) < 3.0 ? 2 : 1;
+      const { xMap, yMap } = drawHighResAxes(ctx, w, h, vMin, vMax, T, v => v.toFixed(dec), 8);
+      if (hist.length >= 2) {
+        ctx.strokeStyle = colMap[mode];
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        hist.forEach((s, idx) => {
+          const x = xMap(s.t), y = yMap(s[mode]);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawActiveCharts() {
+    if (state.activePair.includes('traj')) drawTrajectoryChart();
+    if (state.activePair.includes('err')) drawErrorChart();
+    if (state.activePair.includes('torque')) drawTorqueChart();
+    if (state.activePair.includes('energy')) drawEnergyChart();
+  }
+
+  function fmtVec(v, dec = 2) {
+    return `${v[0].toFixed(dec)}, ${v[1].toFixed(dec)}, ${v[2].toFixed(dec)}`;
+  }
+  function fmtMat3(M, dec = 3) {
+    const p = n => n.toFixed(dec).padStart(7, ' ');
+    return `[${p(M[0][0])} ${p(M[0][1])} ${p(M[0][2])} ]\n` +
+           `[${p(M[1][0])} ${p(M[1][1])} ${p(M[1][2])} ]\n` +
+           `[${p(M[2][0])} ${p(M[2][1])} ${p(M[2][2])} ]`;
+  }
+
+  function updateHUDAndCalculations() {
+    const fk = forwardKinematics(state.q);
+    const des = sampleDesiredJoint(state.simTime);
+    const fkDes = forwardKinematics(des.q);
+    const dyn = computeDynamics(state.q, state.qd);
+    const imp = computeImpactPulse(state.q, state.simTime);
+
+    if (!state.running) {
+      const previewCtrl = computeControlTorque(state.q, state.qd, des.q, des.qd, des.qdd, 0, false);
+      state.tauCmd = previewCtrl.tauCmd;
+      state.tau = previewCtrl.tauSat;
+      state.qdd = forwardDynamics(state.q, state.qd, state.tau, state.simTime);
+    }
+
+    const errMm = Math.hypot(
+      fkDes.p3[0] - fk.p3[0],
+      fkDes.p3[1] - fk.p3[1],
+      fkDes.p3[2] - fk.p3[2]
+    ) * 1000;
+    if (!state.running && state.simTime === 0) state.errCur = errMm;
+
+    document.getElementById('hud-time').textContent = `${state.simTime.toFixed(2)} / ${state.effectiveDuration.toFixed(2)} s`;
+    document.getElementById('hud-q').textContent = `${fmtVec(state.q.map(a => a * RAD), 1)}°`;
+    document.getElementById('hud-p').textContent = `${fmtVec(fk.p3, 2)} m`;
+    document.getElementById('hud-err').textContent = `${state.errCur.toFixed(1)} mm`;
+
+    const rmse = state.errCount > 0 ? Math.sqrt(state.errSumSq / state.errCount) : 0;
+    document.getElementById('stat-err-cur').textContent = `${state.errCur.toFixed(1)} mm`;
+    document.getElementById('stat-err-rmse').textContent = rmse.toFixed(1);
+    document.getElementById('stat-err-max').textContent = state.errMax.toFixed(1);
+
+    document.getElementById('stat-t1').textContent = state.tau[0].toFixed(1);
+    document.getElementById('stat-t2').textContent = state.tau[1].toFixed(1);
+    document.getElementById('stat-t3').textContent = state.tau[2].toFixed(1);
+
+    document.getElementById('stat-ek').textContent = dyn.K.toFixed(2);
+    document.getElementById('stat-eu').textContent = dyn.U.toFixed(2);
+    document.getElementById('stat-etot').textContent = dyn.E.toFixed(2);
+
+    const impulseNs = (2 / Math.PI) * state.impact.peakForce * state.impact.pulseDur;
+    document.getElementById('lbl-impulse').textContent = `${impulseNs.toFixed(1)} N·s`;
+    document.getElementById('lbl-live-f').textContent = `${imp.mag.toFixed(1)} N`;
+
+    const J = computeJacobian(state.q);
+    const pVel = [
+      J[0][0]*state.qd[0] + J[0][1]*state.qd[1] + J[0][2]*state.qd[2],
+      J[1][0]*state.qd[0] + J[1][1]*state.qd[1] + J[1][2]*state.qd[2],
+      J[2][0]*state.qd[0] + J[2][1]*state.qd[1] + J[2][2]*state.qd[2]
+    ];
+    const eqDeg = [(des.q[0]-state.q[0])*RAD, (des.q[1]-state.q[1])*RAD, (des.q[2]-state.q[2])*RAD];
+
+    document.getElementById('c-q').textContent = fmtVec(state.q.map(v => v * RAD), 1);
+    document.getElementById('c-qd-pos').textContent = fmtVec(des.q.map(v => v * RAD), 1);
+    document.getElementById('c-eq').textContent = fmtVec(eqDeg, 2);
+    document.getElementById('c-qd').textContent = fmtVec(state.qd, 2);
+    document.getElementById('c-qdd').textContent = fmtVec(state.qdd, 2);
+    document.getElementById('c-p1').textContent = fmtVec(fk.p1, 3);
+    document.getElementById('c-p2').textContent = fmtVec(fk.p2, 3);
+    document.getElementById('c-p3').textContent = fmtVec(fk.p3, 3);
+    document.getElementById('c-pd').textContent = fmtVec(fkDes.p3, 3);
+    document.getElementById('c-vel').textContent = fmtVec(pVel, 3);
+    document.getElementById('c-jac').textContent = fmtMat3(J, 3);
+
+    document.getElementById('c-lc').textContent = fmtVec(dyn.lc, 3);
+    document.getElementById('c-zc').textContent = fmtVec(dyn.zc, 3);
+    document.getElementById('c-m').textContent = fmtVec(state.m, 2);
+    document.getElementById('c-mtot').textContent = (state.m[0] + state.m[1] + state.m[2]).toFixed(2);
+    document.getElementById('c-i').textContent = fmtVec(state.I, 3);
+    document.getElementById('c-b').textContent = fmtVec(state.b, 2);
+
+    document.getElementById('c-M').textContent = fmtMat3(dyn.M, 3);
+    document.getElementById('c-Cmat').textContent = fmtMat3(dyn.Cmat, 3);
+    document.getElementById('c-Cvec').textContent = fmtVec(dyn.Cvec, 2);
+    document.getElementById('c-G').textContent = fmtVec(dyn.G, 2);
+    document.getElementById('c-Bq').textContent = fmtVec(dyn.Bq, 2);
+    document.getElementById('c-fext').textContent = fmtVec(imp.F, 1);
+    document.getElementById('c-text').textContent = fmtVec(imp.tauExt, 2);
+    document.getElementById('c-tcmd').textContent = fmtVec(state.tauCmd, 2);
+    document.getElementById('c-tapp').textContent = fmtVec(state.tau, 2);
+
+    const powMotor = state.tau[0]*state.qd[0] + state.tau[1]*state.qd[1] + state.tau[2]*state.qd[2];
+    const powExt = imp.tauExt[0]*state.qd[0] + imp.tauExt[1]*state.qd[1] + imp.tauExt[2]*state.qd[2];
+    const powFric = dyn.Bq[0]*state.qd[0] + dyn.Bq[1]*state.qd[1] + dyn.Bq[2]*state.qd[2];
+
+    document.getElementById('c-kparts').textContent = fmtVec(dyn.Kparts, 2);
+    document.getElementById('c-k').textContent = `${dyn.K.toFixed(2)} J`;
+    document.getElementById('c-uparts').textContent = fmtVec(dyn.Uparts, 2);
+    document.getElementById('c-u').textContent = `${dyn.U.toFixed(2)} J`;
+    document.getElementById('c-etot').textContent = `${dyn.E.toFixed(2)} J`;
+    document.getElementById('c-pow').textContent = `${powMotor.toFixed(2)} W`;
+    document.getElementById('c-pext').textContent = `${powExt.toFixed(2)} W`;
+    document.getElementById('c-pf').textContent = `${powFric.toFixed(2)} W`;
+  }
+
+  function updatePlayBtn() {
+    const btn = document.getElementById('btn-play');
+    if (state.running) {
+      btn.textContent = '⏸ Pause';
+      btn.style.backgroundColor = '#d97706';
+      btn.style.borderColor = '#b45309';
+    } else {
+      btn.style.backgroundColor = '#1CBDD4';
+      btn.style.borderColor = '#159bb0';
+      if (state.simTime >= state.effectiveDuration - 1e-4 && state.simTime > 0) btn.textContent = '▶ Replay';
+      else if (state.simTime > 0) btn.textContent = '▶ Resume';
+      else btn.textContent = '▶ Run Simulation';
+    }
+  }
+
+  function resetSimulation() {
+    state.running = false;
+    state.simTime = 0;
+    state.q = [...state.q0];
+    state.qd = [0, 0, 0];
+    state.qdd = [0, 0, 0];
+    state.tau = [0, 0, 0];
+    state.tauCmd = [0, 0, 0];
+    state.intErr = [0, 0, 0];
+    const pInit = forwardKinematics(state.q).p3;
+    state.actualTrail = [pInit];
+    state.telemetry = [];
+    state.errSumSq = 0;
+    state.errCount = 0;
+    state.errMax = 0;
+    state.errCur = 0;
+    updatePlayBtn();
+    updateHUDAndCalculations();
+    drawActiveCharts();
+  }
+
+  let lastNow = performance.now();
+  function tick(now) {
+    const dtFrame = Math.min(0.04, (now - lastNow) / 1000);
+    lastNow = now;
+
+    if (state.running && state.waypointsQ.length >= 2) {
+      const subDt = 0.002;
+      const nSub = Math.max(1, Math.round(dtFrame / subDt));
+
+      for (let s = 0; s < nSub; s++) {
+        if (state.simTime >= state.effectiveDuration) {
+          state.simTime = state.effectiveDuration;
+          state.running = false;
+          updatePlayBtn();
+          break;
+        }
+        const des = sampleDesiredJoint(state.simTime);
+        stepRK4(state.simTime, subDt, des);
+        state.simTime += subDt;
+      }
+
+      const fkAct = forwardKinematics(state.q);
+      const desNow = sampleDesiredJoint(state.simTime);
+      const fkDes = forwardKinematics(desNow.q);
+      const dynNow = computeDynamics(state.q, state.qd);
+
+      const errMm = Math.hypot(
+        fkDes.p3[0] - fkAct.p3[0],
+        fkDes.p3[1] - fkAct.p3[1],
+        fkDes.p3[2] - fkAct.p3[2]
+      ) * 1000;
+
+      state.errCur = errMm;
+      state.errSumSq += errMm * errMm;
+      state.errCount++;
+      if (errMm > state.errMax) state.errMax = errMm;
+
+      const lastTr = state.actualTrail[state.actualTrail.length - 1];
+      if (!lastTr || Math.hypot(fkAct.p3[0]-lastTr[0], fkAct.p3[1]-lastTr[1], fkAct.p3[2]-lastTr[2]) > 0.006) {
+        state.actualTrail.push(fkAct.p3);
+        if (state.actualTrail.length > 900) state.actualTrail.shift();
+      }
+
+      state.telemetry.push({
+        t: state.simTime,
+        p: fkAct.p3,
+        pd: fkDes.p3,
+        errMm,
+        tau: [...state.tau],
+        K: dynNow.K,
+        U: dynNow.U,
+        E: dynNow.E
+      });
+      if (state.telemetry.length > 750) state.telemetry.shift();
+
+      updateHUDAndCalculations();
+      drawActiveCharts();
+    }
+
+    render3D();
+    requestAnimationFrame(tick);
+  }
+
+  let camDrag = null, lastX = 0, lastY = 0;
+  glCanvas.addEventListener('contextmenu', e => e.preventDefault());
+  glCanvas.addEventListener('pointerdown', (e) => {
+    camDrag = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    lastX = e.clientX; lastY = e.clientY;
+    glCanvas.setPointerCapture(e.pointerId);
+  });
+  glCanvas.addEventListener('pointermove', (e) => {
+    if (!camDrag) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('pill-active'));
+    if (camDrag === 'orbit') {
+      state.cam.azim -= dx * 0.007;
+      state.cam.elev = clamp(state.cam.elev + dy * 0.007, -1.45, 1.55);
+    } else {
+      const s = state.cam.dist * 0.0014;
+      const ca = Math.cos(state.cam.azim), sa = Math.sin(state.cam.azim);
+      const ce = Math.cos(state.cam.elev), se = Math.sin(state.cam.elev);
+      state.cam.target[0] += (-dx * (-sa) + dy * (-se * ca)) * s;
+      state.cam.target[1] += (-dx * ( ca) + dy * (-se * sa)) * s;
+      state.cam.target[2] += (dy * ce) * s;
+    }
+  });
+  glCanvas.addEventListener('pointerup', () => { camDrag = null; });
+  glCanvas.addEventListener('pointercancel', () => { camDrag = null; });
+  glCanvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    state.cam.dist = clamp(state.cam.dist * (1 + e.deltaY * 0.001), 1.0, 9.0);
+  }, { passive: false });
+
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      const m = btn.dataset.cam;
+      state.cam.target = [0.22, 0.0, 0.68];
+      state.cam.dist = 2.9;
+      if (m === 'iso') { state.cam.azim = -0.78; state.cam.elev = 0.42; }
+      else if (m === 'xy') { state.cam.azim = -Math.PI / 2; state.cam.elev = 1.55; }
+      else if (m === 'xz') { state.cam.azim = -Math.PI / 2; state.cam.elev = 0.02; }
+      else if (m === 'yz') { state.cam.azim = 0; state.cam.elev = 0.02; }
+    });
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('nav-pill-active'));
+      btn.classList.add('nav-pill-active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      updateHUDAndCalculations();
+    });
+  });
+
+  function setActiveGraphPair(pairKey) {
+    const map = {
+      'traj-err': ['traj', 'err'],
+      'traj-torque': ['traj', 'torque'],
+      'traj-energy': ['traj', 'energy'],
+      'torque-energy': ['torque', 'energy'],
+      'err-torque': ['err', 'torque']
+    };
+    state.activePair = map[pairKey] || ['traj', 'err'];
+    document.querySelectorAll('.gpair-btn').forEach(b => {
+      b.classList.toggle('pill-active', b.dataset.gpair === pairKey);
+    });
+    for (const id of ['traj', 'err', 'torque', 'energy']) {
+      const card = document.getElementById(`card-${id}`);
+      const show = state.activePair.includes(id);
+      card.classList.toggle('hidden', !show);
+      card.classList.toggle('flex', show);
+    }
+    requestAnimationFrame(drawActiveCharts);
+  }
+  document.querySelectorAll('.gpair-btn').forEach(btn => {
+    btn.addEventListener('click', () => setActiveGraphPair(btn.dataset.gpair));
+  });
+
+  document.querySelectorAll('.taxis-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.taxis-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      const v = btn.dataset.taxis;
+      state.trajAxisFilter = v === 'all' ? 'all' : parseInt(v, 10);
+      drawTrajectoryChart();
+    });
+  });
+
+  document.querySelectorAll('.efilt-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.efilt-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      state.energyFilter = btn.dataset.efilt;
+      drawEnergyChart();
+    });
+  });
+
+  function bindPair(sliderId, numId, onChange) {
+    const sl = document.getElementById(sliderId);
+    const nm = document.getElementById(numId);
+    const apply = (val, src) => {
+      if (!Number.isFinite(val)) return;
+      if (src !== sl && sl) sl.value = val;
+      if (src !== nm && nm) nm.value = val;
+      onChange(val);
+    };
+    if (sl) sl.addEventListener('input', () => apply(parseFloat(sl.value), sl));
+    if (nm) nm.addEventListener('input', () => apply(parseFloat(nm.value), nm));
+    return (v) => apply(v, null);
+  }
+
+  function bindNum(numId, onChange) {
+    const nm = document.getElementById(numId);
+    nm.addEventListener('input', () => {
+      const v = parseFloat(nm.value);
+      if (Number.isFinite(v)) onChange(v);
+    });
+  }
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (state.running) {
+      state.running = false;
+      updatePlayBtn();
+      return;
+    }
+    if (state.waypointsQ.length < 2) return;
+    if (state.simTime >= state.effectiveDuration - 1e-4) resetSimulation();
+    state.running = true;
+    updatePlayBtn();
+  });
+  document.getElementById('btn-reset').addEventListener('click', resetSimulation);
+
+  function refreshImpactUI() {
+    const hdrBtn = document.getElementById('btn-impact-header');
+    const btnEn = document.getElementById('btn-imp-enable');
+    const btnDis = document.getElementById('btn-imp-disable');
+    const chartBadge = document.getElementById('impact-chart-badge');
+
+    if (state.impact.enabled) {
+      hdrBtn.textContent = `⚡ Impact: ${state.impact.peakForce}N @ ${state.impact.startTime.toFixed(1)}s`;
+      hdrBtn.classList.add('impact-enabled');
+      btnEn.classList.add('impact-enabled');
+      btnDis.classList.remove('pill-active');
+      chartBadge.classList.remove('hidden');
+    } else {
+      hdrBtn.textContent = '⚡ Impact: Disabled';
+      hdrBtn.classList.remove('impact-enabled');
+      btnEn.classList.remove('impact-enabled');
+      btnDis.classList.add('pill-active');
+      chartBadge.classList.add('hidden');
+    }
+
+    document.querySelectorAll('.ilink-btn').forEach(b => {
+      b.classList.toggle('pill-active', parseInt(b.dataset.ilink, 10) === state.impact.link);
+    });
+    document.querySelectorAll('.idir-btn').forEach(b => {
+      b.classList.toggle('pill-active', b.dataset.idir === state.impact.dir);
+    });
+
+    updateHUDAndCalculations();
+    drawActiveCharts();
+  }
+
+  document.getElementById('btn-impact-header').addEventListener('click', () => {
+    state.impact.enabled = !state.impact.enabled;
+    refreshImpactUI();
+  });
+  document.getElementById('btn-imp-enable').addEventListener('click', () => {
+    state.impact.enabled = true;
+    refreshImpactUI();
+  });
+  document.getElementById('btn-imp-disable').addEventListener('click', () => {
+    state.impact.enabled = false;
+    refreshImpactUI();
+  });
+
+  document.querySelectorAll('.ilink-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.impact.link = parseInt(btn.dataset.ilink, 10);
+      refreshImpactUI();
+    });
+  });
+  document.querySelectorAll('.idir-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.impact.dir = btn.dataset.idir;
+      refreshImpactUI();
+    });
+  });
+  bindPair('sl-ifpeak', 'num-ifpeak', v => {
+    state.impact.peakForce = Math.max(0, v);
+    refreshImpactUI();
+  });
+  bindNum('num-it0', v => {
+    state.impact.startTime = Math.max(0, v);
+    refreshImpactUI();
+  });
+  bindNum('num-idt', v => {
+    state.impact.pulseDur = Math.max(0.02, v);
+    refreshImpactUI();
+  });
+
+  function refreshLoopAndCtrlUI() {
+    const hdrBtn = document.getElementById('btn-loop-header');
+    const btnCL = document.getElementById('btn-loop-closed');
+    const btnOL = document.getElementById('btn-loop-open');
+    const hint = document.getElementById('loop-hint');
+    const methodsBox = document.getElementById('ctrl-methods-box');
+    const formulaEl = document.getElementById('ctrl-law-formula');
+
+    const methodNames = { pid: 'PID', ctc: 'Computed τ', pdplus: 'Control PD+' };
+
+    if (state.closedLoop) {
+      hdrBtn.textContent = `● Closed: ${methodNames[state.ctrlMethod]}`;
+      hdrBtn.classList.add('loop-closed'); hdrBtn.classList.remove('loop-open');
+      btnCL.classList.add('loop-closed'); btnOL.classList.remove('loop-open');
+      hint.innerHTML = 'Closed-loop active: joint tracking errors e = q<sub>d</sub> − q drive the selected controller.';
+      methodsBox.classList.remove('opacity-60');
+    } else {
+      hdrBtn.textContent = '○ Open Loop';
+      hdrBtn.classList.add('loop-open'); hdrBtn.classList.remove('loop-closed');
+      btnOL.classList.add('loop-open'); btnCL.classList.remove('loop-closed');
+      hint.innerHTML = 'Open-loop mode: feedforward τ = M(q<sub>d</sub>)q̈<sub>d</sub> + C(q<sub>d</sub>,q̇<sub>d</sub>)q̇<sub>d</sub> + G(q<sub>d</sub>) applied with zero feedback.';
+      methodsBox.classList.add('opacity-60');
+    }
+
+    document.querySelectorAll('.ctrl-btn').forEach(b => {
+      b.classList.toggle('pill-active', b.dataset.ctrl === state.ctrlMethod);
+    });
+    document.getElementById('gains-pid').classList.toggle('hidden', state.ctrlMethod !== 'pid');
+    document.getElementById('gains-ctc').classList.toggle('hidden', state.ctrlMethod !== 'ctc');
+    document.getElementById('gains-pdplus').classList.toggle('hidden', state.ctrlMethod !== 'pdplus');
+
+    if (!state.closedLoop) {
+      formulaEl.innerHTML = 'Open Loop: τ = M(q<sub>d</sub>)q̈<sub>d</sub> + C(q<sub>d</sub>,q̇<sub>d</sub>)q̇<sub>d</sub> + G(q<sub>d</sub>)  [e ignored]';
+    } else if (state.ctrlMethod === 'pid') {
+      formulaEl.innerHTML = 'PID: τ = K<sub>p</sub>e + K<sub>i</sub>∫e dt + K<sub>d</sub>ė';
+    } else if (state.ctrlMethod === 'ctc') {
+      formulaEl.innerHTML = 'CTC: τ = M(q)(q̈<sub>d</sub> + K<sub>d</sub>ė + K<sub>p</sub>e) + C(q,q̇)q̇ + G(q) + Bq̇';
+    } else {
+      formulaEl.innerHTML = 'PD+: τ = K<sub>p</sub>e + K<sub>v</sub>ė + M(q)q̈<sub>d</sub> + C(q,q̇)q̇<sub>d</sub> + G(q) + Bq̇<sub>d</sub>';
+    }
+    state.intErr = [0, 0, 0];
+    updateHUDAndCalculations();
+  }
+
+  document.getElementById('btn-loop-header').addEventListener('click', () => {
+    state.closedLoop = !state.closedLoop;
+    refreshLoopAndCtrlUI();
+  });
+  document.getElementById('btn-loop-closed').addEventListener('click', () => {
+    state.closedLoop = true;
+    refreshLoopAndCtrlUI();
+  });
+  document.getElementById('btn-loop-open').addEventListener('click', () => {
+    state.closedLoop = false;
+    refreshLoopAndCtrlUI();
+  });
+
+  document.querySelectorAll('.ctrl-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ctrlMethod = btn.dataset.ctrl;
+      state.closedLoop = true;
+      refreshLoopAndCtrlUI();
+    });
+  });
+
+  const onGeomChange = () => {
+    document.getElementById('lbl-reach').textContent = `${(state.L[1] + state.L[2]).toFixed(2)} m`;
+    recomputeAutoInertia();
+    rebuildTrajectory();
+    if (!state.running) resetSimulation();
+  };
+  bindPair('sl-l1', 'num-l1', v => { state.L[0] = clamp(v, 0.1, 3.0); onGeomChange(); });
+  bindPair('sl-l2', 'num-l2', v => { state.L[1] = clamp(v, 0.1, 3.0); onGeomChange(); });
+  bindPair('sl-l3', 'num-l3', v => { state.L[2] = clamp(v, 0.1, 3.0); onGeomChange(); });
+
+  document.getElementById('chk-auto-inertia').addEventListener('change', (e) => {
+    state.autoInertia = e.target.checked;
+    recomputeAutoInertia();
+    updateHUDAndCalculations();
+  });
+
+  for (let idx = 0; idx < 3; idx++) {
+    bindNum(`num-m${idx+1}`, v => {
+      state.m[idx] = Math.max(0.05, v);
+      recomputeAutoInertia();
+      updateHUDAndCalculations();
+      drawActiveCharts();
+    });
+    bindNum(`num-i${idx+1}`, v => {
+      state.autoInertia = false;
+      document.getElementById('chk-auto-inertia').checked = false;
+      state.I[idx] = Math.max(1e-4, v);
+      updateHUDAndCalculations();
+    });
+    bindNum(`num-b${idx+1}`, v => {
+      state.b[idx] = Math.max(0, v);
+      updateHUDAndCalculations();
+    });
+  }
+
+  bindPair('sl-grav', 'num-grav', v => {
+    state.gravity = Math.max(0, v);
+    updateHUDAndCalculations();
+    drawActiveCharts();
+  });
+
+  const setQ10 = bindPair('sl-q10', 'num-q10', v => { state.q0[0] = v * DEG; if (!state.running) resetSimulation(); });
+  const setQ20 = bindPair('sl-q20', 'num-q20', v => { state.q0[1] = v * DEG; if (!state.running) resetSimulation(); });
+  const setQ30 = bindPair('sl-q30', 'num-q30', v => { state.q0[2] = v * DEG; if (!state.running) resetSimulation(); });
+
+  document.getElementById('btn-align-start').addEventListener('click', () => {
+    if (state.waypointsQ.length === 0) return;
+    const qs = state.waypointsQ[0];
+    setQ10(+(qs[0] * RAD).toFixed(1));
+    setQ20(+(qs[1] * RAD).toFixed(1));
+    setQ30(+(qs[2] * RAD).toFixed(1));
+    resetSimulation();
+  });
+
+  function setTrajMode(mode) {
+    state.trajMode = mode;
+    const isFlat = mode === 'flat';
+    document.getElementById('btn-mode-flat').classList.toggle('pill-active', isFlat);
+    document.getElementById('btn-mode-3d').classList.toggle('pill-active', !isFlat);
+    document.getElementById('panel-flat-shapes').classList.toggle('hidden', !isFlat);
+    document.getElementById('panel-3d-shapes').classList.toggle('hidden', isFlat);
+    document.getElementById('wrap-3d-zspan').classList.toggle('hidden', isFlat);
+    document.getElementById('wrap-flat-angles').classList.toggle('hidden', !isFlat);
+    rebuildTrajectory();
+    resetSimulation();
+  }
+  document.getElementById('btn-mode-flat').addEventListener('click', () => setTrajMode('flat'));
+  document.getElementById('btn-mode-3d').addEventListener('click', () => setTrajMode('3d'));
+  document.getElementById('chk-guide').addEventListener('change', e => { state.showGuide = e.target.checked; });
+
+  document.querySelectorAll('.fshape-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.fshape-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      state.flatShape = btn.dataset.fshape;
+      rebuildTrajectory();
+      resetSimulation();
+    });
+  });
+
+  document.querySelectorAll('.plane-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.plane-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      const p = btn.dataset.plane;
+      if (p === 'xy') { state.tiltX = 0; state.tiltY = 0; }
+      else if (p === 'xz') { state.tiltX = 90; state.tiltY = 0; }
+      else if (p === 'yz') { state.tiltX = 0; state.tiltY = -90; }
+      else if (p === 'tilt') { state.tiltX = 35; state.tiltY = -30; }
+      document.getElementById('num-rx').value = state.tiltX;
+      document.getElementById('num-ry').value = state.tiltY;
+      rebuildTrajectory();
+      resetSimulation();
+    });
+  });
+
+  document.querySelectorAll('.s3d-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.s3d-btn').forEach(b => b.classList.remove('pill-active'));
+      btn.classList.add('pill-active');
+      state.shape3D = btn.dataset.shape3d;
+      rebuildTrajectory();
+      resetSimulation();
+    });
+  });
+
+  bindNum('num-cx', v => { state.center[0] = v; rebuildTrajectory(); });
+  bindNum('num-cy', v => { state.center[1] = v; rebuildTrajectory(); });
+  bindNum('num-cz', v => { state.center[2] = v; rebuildTrajectory(); });
+  bindPair('sl-span', 'num-span', v => { state.span = Math.max(0.05, v); rebuildTrajectory(); });
+  bindPair('sl-zspan', 'num-zspan', v => { state.zSpan = Math.max(0.05, v); rebuildTrajectory(); });
+  bindNum('num-rx', v => { state.tiltX = v; document.querySelectorAll('.plane-btn').forEach(b => b.classList.remove('pill-active')); rebuildTrajectory(); });
+  bindNum('num-ry', v => { state.tiltY = v; document.querySelectorAll('.plane-btn').forEach(b => b.classList.remove('pill-active')); rebuildTrajectory(); });
+
+  bindPair('sl-npts', 'num-npts', v => { state.nPoints = Math.max(3, Math.round(v)); rebuildTrajectory(); });
+  bindPair('sl-dur', 'num-dur', v => { state.nominalDuration = Math.max(0.5, v); syncTimingAndPreview(); drawActiveCharts(); });
+  bindPair('sl-vmax', 'num-vmax', v => { state.vMax = Math.max(0.05, v); syncTimingAndPreview(); drawActiveCharts(); });
+
+  for (let i = 0; i < 3; i++) {
+    bindNum(`pid-kp${i+1}`, v => { state.gains.pid.kp[i] = Math.max(0, v); updateHUDAndCalculations(); });
+    bindNum(`pid-ki${i+1}`, v => { state.gains.pid.ki[i] = Math.max(0, v); updateHUDAndCalculations(); });
+    bindNum(`pid-kd${i+1}`, v => { state.gains.pid.kd[i] = Math.max(0, v); updateHUDAndCalculations(); });
+    bindNum(`pid-im${i+1}`, v => { state.gains.pid.imax[i] = Math.max(0, v); updateHUDAndCalculations(); });
+
+    bindNum(`ctc-kp${i+1}`, v => { state.gains.ctc.kp[i] = Math.max(0, v); updateHUDAndCalculations(); });
+    bindNum(`ctc-kd${i+1}`, v => { state.gains.ctc.kd[i] = Math.max(0, v); updateHUDAndCalculations(); });
+
+    bindNum(`pdp-kp${i+1}`, v => { state.gains.pdplus.kp[i] = Math.max(0, v); updateHUDAndCalculations(); });
+    bindNum(`pdp-kv${i+1}`, v => { state.gains.pdplus.kv[i] = Math.max(0, v); updateHUDAndCalculations(); });
+  }
+
+  bindPair('sl-tmax', 'num-tmax', v => { state.tauMax = Math.max(1, v); updateHUDAndCalculations(); drawActiveCharts(); });
+  bindPair('sl-qdmax', 'num-qdmax', v => { state.qdMax = Math.max(0.1, v); updateHUDAndCalculations(); });
+
+  window.addEventListener('resize', drawActiveCharts);
+  window.addEventListener('themechange', drawActiveCharts);
+
+  recomputeAutoInertia();
+  rebuildTrajectory();
+  refreshLoopAndCtrlUI();
+  refreshImpactUI();
+  setActiveGraphPair('traj-err');
+  resetSimulation();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
